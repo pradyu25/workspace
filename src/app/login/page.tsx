@@ -4,55 +4,133 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { BrandMark, Button, Input } from "@/components/ui/primitives";
+import { publicEnv } from "@/lib/env";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const authConfigured = Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  );
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError("");
+    setNotice("");
 
-    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-      setError("Supabase authentication is not configured.");
+    if (!authConfigured) {
+      setError("Supabase authentication is not configured in this environment.");
       setBusy(false);
       return;
     }
 
-    const { error: signInError } = await createClient().auth.signInWithPassword({ email, password });
+    const { error: signInError } = await createClient().auth.signInWithPassword({
+      email,
+      password,
+    });
     if (signInError) {
       setError(signInError.message);
       setBusy(false);
       return;
     }
-
     router.push("/workspace");
   }
 
+  async function handleOAuth(provider: "google" | "azure") {
+    if (!authConfigured) {
+      setError("Configure Supabase Auth before using OAuth sign-in.");
+      return;
+    }
+    await createClient().auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: `${window.location.origin}/workspace` },
+    });
+  }
+
+  async function handlePasswordReset() {
+    if (!email) {
+      setError("Enter your email address first to request a recovery link.");
+      return;
+    }
+    if (!authConfigured) {
+      setError("Supabase authentication is not configured.");
+      return;
+    }
+    const { error: resetError } = await createClient().auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/login`,
+    });
+    if (resetError) setError(resetError.message);
+    else setNotice("If an account exists for that email, a password reset link has been requested.");
+  }
+
   return (
-    <main className="grid min-h-screen place-items-center bg-[#f6f7fb] px-5">
-      <form onSubmit={submit} className="w-full max-w-md rounded-3xl border border-[#e7e9f0] bg-white p-8 shadow-[0_24px_60px_rgba(36,44,74,.08)]">
-        <Link href="/" className="flex items-center gap-3">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#5d5fef] text-sm font-bold text-white">O</span>
-          <span className="font-semibold">Orbit Workspace</span>
+    <main id="main-content" className="grid min-h-screen place-items-center bg-[var(--bg-app)] px-4 py-10">
+      <div className="w-full max-w-md rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-8 shadow-[var(--shadow-md)]">
+        <Link href="/" className="flex items-center gap-2.5">
+          <BrandMark size={34} />
+          <span className="text-base font-semibold text-[var(--text-main)]">Orbit Workspace</span>
         </Link>
-        <h1 className="mt-10 text-3xl font-semibold tracking-tight text-[#192238]">Welcome back</h1>
-        <p className="mt-2 text-sm text-[#667085]">Sign in to continue to your workspace.</p>
-        <label className="mt-8 block text-sm font-medium text-[#344054]" htmlFor="email">Email</label>
-        <input id="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)}
-          className="mt-2 h-12 w-full rounded-xl border border-[#dfe3ec] px-4 outline-none focus:border-[#7778f6] focus:ring-4 focus:ring-[#7778f6]/10" />
-        <label className="mt-5 block text-sm font-medium text-[#344054]" htmlFor="password">Password</label>
-        <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)}
-          className="mt-2 h-12 w-full rounded-xl border border-[#dfe3ec] px-4 outline-none focus:border-[#7778f6] focus:ring-4 focus:ring-[#7778f6]/10" />
-        {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
-        <button type="submit" disabled={busy} className="mt-6 h-12 w-full rounded-xl bg-[#5d5fef] text-sm font-semibold text-white hover:bg-[#4d4fd8] disabled:opacity-60">
-          {busy ? "Signing in..." : "Sign in"}
-        </button>
-      </form>
+        <h1 className="mt-8 text-2xl font-semibold tracking-tight text-[var(--text-main)]">Sign in</h1>
+        <p className="mt-1.5 text-sm text-[var(--text-muted)]">Access your organisation workspace securely.</p>
+
+        {!authConfigured && (
+          <div role="status" className="mt-5 rounded-lg border border-amber-300/60 bg-[var(--warning-soft)] px-3.5 py-2.5 text-xs text-[var(--warning)]">
+            Authentication environment variables (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`) are not yet configured.
+          </div>
+        )}
+
+        <form onSubmit={submit} className="mt-6 space-y-4">
+          <div>
+            <label htmlFor="email" className="block text-sm font-medium text-[var(--text-main)]">Email</label>
+            <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1.5" />
+          </div>
+          <div>
+            <div className="flex items-center justify-between">
+              <label htmlFor="password" className="block text-sm font-medium text-[var(--text-main)]">Password</label>
+              <button type="button" onClick={handlePasswordReset} className="text-xs font-medium text-[var(--primary)] hover:underline">
+                Forgot password?
+              </button>
+            </div>
+            <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1.5" />
+          </div>
+
+          {error && <p role="alert" className="rounded-lg bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs text-[var(--danger)]">{error}</p>}
+          {notice && <p role="status" className="rounded-lg bg-[var(--success-soft)] px-3.5 py-2.5 text-xs text-[var(--success)]">{notice}</p>}
+
+          <Button type="submit" size="lg" className="w-full" disabled={busy}>
+            {busy ? "Signing in..." : "Sign in"}
+          </Button>
+        </form>
+
+        {publicEnv.oauthProviders.length > 0 && (
+          <div className="mt-5 space-y-2 border-t border-[var(--border-default)] pt-5">
+            {publicEnv.oauthProviders.includes("google") && (
+              <Button variant="secondary" className="w-full" onClick={() => handleOAuth("google")}>
+                Continue with Google
+              </Button>
+            )}
+            {publicEnv.oauthProviders.includes("azure") && (
+              <Button variant="secondary" className="w-full" onClick={() => handleOAuth("azure")}>
+                Continue with Microsoft
+              </Button>
+            )}
+          </div>
+        )}
+
+        <p className="mt-6 text-center text-xs text-[var(--text-muted)]">
+          New to Orbit Workspace?{" "}
+          <Link href="/signup" className="font-semibold text-[var(--primary)] hover:underline">
+            Create an account
+          </Link>
+        </p>
+      </div>
     </main>
   );
 }
