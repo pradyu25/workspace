@@ -28,7 +28,10 @@ export const teamSchema = z.object({
   description: z.string().trim().max(1000).optional(),
   departmentId: z.string().uuid().optional().nullable(),
   leadUserId: z.string().uuid().optional().nullable(),
+  memberIds: z.array(z.string().uuid()).max(100).default([]),
 });
+
+export const teamUpdateSchema = teamSchema.partial();
 
 export const customRoleSchema = z.object({
   key: z
@@ -67,15 +70,23 @@ export const projectSchema = z.object({
   tags: z.array(z.string().trim().min(1).max(32)).max(20).default([]),
 });
 
+const dateOrDatetimeSchema = z.union([
+  z.string().datetime(),
+  z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+]);
+
 export const taskSchema = z.object({
-  projectId: z.string().uuid(),
+  projectId: z.string().uuid().optional().nullable(),
+  teamId: z.string().uuid().optional().nullable(),
+  isDaily: z.boolean().default(false),
+  assigneeIds: z.array(z.string().uuid()).max(50).default([]),
   title: z.string().trim().min(1).max(240),
   description: z.string().trim().max(5000).optional(),
   status: z.enum(["todo", "in_progress", "in_review", "done", "cancelled"]).default("todo"),
   stageKey: z.string().trim().min(1).max(64).default("todo"),
   priority: z.enum(["low", "medium", "high", "urgent"]).default("medium"),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
-  dueDate: z.string().datetime().optional().nullable(),
+  dueDate: dateOrDatetimeSchema.optional().nullable(),
   estimatedHours: z.number().nonnegative().max(10_000).default(0),
   weight: z.number().positive().max(100).default(1),
   labels: z.array(z.string().trim().min(1).max(32)).max(15).default([]),

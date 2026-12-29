@@ -26,7 +26,7 @@ export default function LegalIndexPage() {
           Legal & Governance Policies
         </h1>
         <p className="mt-2 text-sm text-[var(--text-muted)]">
-          Version-controlled policy templates for Orbit Workspace.
+          Version-controlled policy templates for Peerup Collective.
         </p>
         {!ready && (
           <div role="status" className="mt-4 rounded-xl border border-amber-300/60 bg-[var(--warning-soft)] p-4 text-sm text-[var(--warning)]">

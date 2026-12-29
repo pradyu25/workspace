@@ -1,6 +1,6 @@
 # Architecture
 
-Orbit Workspace uses a modular full-stack Next.js App Router architecture suited for Vercel deployment and self-hosted Node.js runtimes.
+Peerup Collective uses a modular full-stack Next.js App Router architecture suited for Vercel deployment and self-hosted Node.js runtimes.
 
 ## Layers
 

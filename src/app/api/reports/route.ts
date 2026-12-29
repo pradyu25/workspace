@@ -14,8 +14,9 @@ export async function GET(request: Request) {
       ),
       query(
         `select t.id, t.status, t.due_date, t.completed_at, t.estimated_hours, t.actual_hours, t.blocked_reason
-         from tasks t join projects p on p.id = t.project_id
-         where p.organization_id = $1 and p.archived_at is null`,
+         from tasks t left join projects p on p.id = t.project_id
+         where coalesce(t.organisation_id, p.organization_id) = $1
+           and (p.id is null or p.archived_at is null)`,
         [session.organisationId]
       ),
       query(

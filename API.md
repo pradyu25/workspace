@@ -9,13 +9,15 @@ All endpoints return JSON (`{ data, ... }` on success, `{ error, details? }` on 
 | `GET/POST` | `/api/organisations` | List or create organisations (transactional owner setup) |
 | `GET/PATCH` | `/api/organisations/[id]/members` | Directory & role/status/capacity management |
 | `GET/POST` | `/api/organisations/[id]/departments` | List or create departments |
+| `GET/POST` | `/api/organisations/[id]/teams` | List teams (with members & open task counts) or create a team |
+| `GET/PATCH/DELETE` | `/api/organisations/[id]/teams/[teamId]` | View, update/sync members, or delete a team |
 | `GET/POST` | `/api/organisations/[id]/roles` | Built-in matrix & custom role creation |
 | `GET/POST/DELETE` | `/api/invitations` | Single-use expiring invitation links |
 | `POST` | `/api/invitations/accept` | Atomic single-use invite acceptance |
 | `GET/POST` | `/api/projects` | List (with schedule health) or create projects |
 | `GET/PATCH/DELETE` | `/api/projects/[id]` | Detail (progress/schedule/members/risks), deadline revision reason, archive/restore |
-| `GET/POST` | `/api/tasks` | List or create tasks |
-| `PATCH/DELETE` | `/api/tasks/[id]` | Update with optimistic concurrency (`version`) & status history |
+| `GET/POST` | `/api/tasks` | List (filter by project, team, scope, daily, assignee) or create project/independent daily tasks |
+| `PATCH/DELETE` | `/api/tasks/[id]` | Update (including team/assignees/project/daily) with atomic optimistic concurrency (`version`) & status history |
 | `POST` | `/api/tasks/[id]/dependencies` | Add dependency with DAG cycle check |
 | `GET/POST` | `/api/messages/channels` | Authorised channels (private DM protection) |
 | `GET/POST` | `/api/messages` | Messages with idempotent `clientMessageId` |

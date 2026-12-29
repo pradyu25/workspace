@@ -20,9 +20,10 @@ export async function GET(request: Request) {
         [session.organisationId, like, session.userId]
       ),
       query(
-        `select t.id, t.project_id, t.title, t.status from tasks t
-         join projects p on p.id = t.project_id
-         where p.organization_id = $1 and (t.title ilike $2 or coalesce(t.description,'') ilike $2)
+        `select t.id, t.project_id, t.team_id, t.is_daily, t.title, t.status from tasks t
+         left join projects p on p.id = t.project_id
+         where coalesce(t.organisation_id, p.organization_id) = $1
+           and (t.title ilike $2 or coalesce(t.description,'') ilike $2)
          limit 10`,
         [session.organisationId, like]
       ),

@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Orbit Workspace — Enterprise Project Management & Collaboration",
+  title: "Peerup Collective — Enterprise Project Management & Collaboration",
   description:
     "Independent, multi-tenant enterprise project management, Kanban, timeline, real-time messaging, document collaboration, and governance workspace.",
 };

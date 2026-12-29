@@ -112,7 +112,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <BrandMark size={32} />
           {(!collapsed || isMobile) && (
             <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold text-white">Orbit Workspace</span>
+              <span className="block truncate text-sm font-semibold text-white">Peerup Collective</span>
               <span className="block truncate text-[11px] text-[var(--text-sidebar-muted)]">
                 Enterprise Portal
               </span>
@@ -214,7 +214,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 text-xs text-[var(--text-subtle)] sm:flex">
             <Link href="/workspace" className="hover:text-[var(--text-main)]">
-              Orbit
+              Peerup
             </Link>
             <span>/</span>
             <span className="truncate font-medium text-[var(--text-main)]">
@@ -243,6 +243,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             {quickCreateOpen && (
               <div className="absolute right-0 mt-2 w-48 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-1.5 shadow-[var(--shadow-lg)] z-40">
                 {[
+                  { label: "New daily task", href: "/my-work" },
+                  { label: "New team", href: "/team" },
                   { label: "New project", href: "/projects" },
                   { label: "New document", href: "/documents" },
                   { label: "New approval", href: "/approvals" },
@@ -299,7 +301,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         open={commandOpen}
         onClose={() => setCommandOpen(false)}
         title="Command Palette"
-        description="Navigate across Orbit Workspace modules or run quick actions."
+        description="Navigate across Peerup Collective modules or run quick actions."
       >
         <Input
           autoFocus
@@ -334,7 +336,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         open={shortcutsOpen}
         onClose={() => setShortcutsOpen(false)}
         title="Keyboard Shortcuts"
-        description="Navigate Orbit Workspace efficiently without a mouse."
+        description="Navigate Peerup Collective efficiently without a mouse."
         maxWidth="max-w-md"
       >
         <dl className="space-y-2.5 text-sm">

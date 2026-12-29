@@ -12,7 +12,7 @@
 2. Configure all required environment variables from `.env.example` in Project Settings (keep `SUPABASE_SERVICE_ROLE_KEY` and `DATABASE_URL` server-only).
 3. Apply PostgreSQL migrations (`npm run db:migrate`) against the target database before traffic cutover.
 4. Configure Supabase Auth redirect URLs (`/workspace`, `/login`, `/invite/*`) and optional Google/Microsoft OAuth callbacks.
-5. Configure SMTP in Supabase Auth for production email confirmation/recovery; otherwise Orbit provides expiring single-use in-app invitation links.
+5. Configure SMTP in Supabase Auth for production email confirmation/recovery; otherwise Peerup Collective provides expiring single-use in-app invitation links.
 6. Verify `GET /api/health` returns `200` with `database: "connected"`.
 7. Complete the legal readiness gate (set `NEXT_PUBLIC_OPERATOR_*` and `NEXT_PUBLIC_GOVERNING_JURISDICTION`).
 

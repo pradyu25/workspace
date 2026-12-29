@@ -27,7 +27,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const [tasksRes, milestonesRes, membersRes, risksRes] = await Promise.all([
       query(
         `select id, title, status, stage_key, priority, position, start_date, due_date,
-                estimated_hours, actual_hours, weight, requires_approval, approved_at, blocked_reason
+                estimated_hours, actual_hours, weight, requires_approval, approved_at, blocked_reason, version
          from tasks where project_id = $1 order by position asc, created_at asc`,
         [id]
       ),

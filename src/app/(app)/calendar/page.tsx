@@ -66,7 +66,7 @@ export default function CalendarPage() {
 
   function exportIcs() {
     if (!data) return;
-    const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Orbit Workspace//Calendar//EN"];
+    const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Peerup Collective//Calendar//EN"];
     for (const ev of data.events) {
       const start = new Date(ev.starts_at).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
       const end = new Date(ev.ends_at).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -77,7 +77,7 @@ export default function CalendarPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "orbit-calendar.ics";
+    a.download = "peerup-calendar.ics";
     a.click();
     URL.revokeObjectURL(url);
   }

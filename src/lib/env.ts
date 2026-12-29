@@ -2,7 +2,7 @@ export const publicEnv = {
   supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
   supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "",
   appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
-  productName: process.env.NEXT_PUBLIC_PRODUCT_NAME ?? "Orbit Workspace",
+  productName: process.env.NEXT_PUBLIC_PRODUCT_NAME ?? "Peerup Collective",
   oauthProviders: (process.env.NEXT_PUBLIC_OAUTH_PROVIDERS ?? "")
     .split(",")
     .map((p) => p.trim().toLowerCase())
@@ -25,14 +25,22 @@ export function getServerEnv() {
     databaseSsl: process.env.DATABASE_SSL === "true",
     databasePoolMax: Math.min(Math.max(Number(process.env.DATABASE_POOL_MAX ?? "10"), 1), 25),
     serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
-    storageBucket: process.env.SUPABASE_STORAGE_BUCKET ?? "orbit-private-files",
-    signingSecret: process.env.ORBIT_SIGNING_SECRET ?? "",
-    maxUploadBytes: Number(process.env.ORBIT_MAX_UPLOAD_BYTES ?? String(25 * 1024 * 1024)),
+    storageBucket: process.env.SUPABASE_STORAGE_BUCKET ?? "peerup-private-files",
+    signingSecret: process.env.PEERUP_SIGNING_SECRET ?? process.env.ORBIT_SIGNING_SECRET ?? "",
+    maxUploadBytes: Number(
+      process.env.PEERUP_MAX_UPLOAD_BYTES ??
+        process.env.ORBIT_MAX_UPLOAD_BYTES ??
+        String(25 * 1024 * 1024)
+    ),
     defaultStorageQuotaBytes: Number(
-      process.env.ORBIT_DEFAULT_ORG_STORAGE_QUOTA_BYTES ?? String(512 * 1024 * 1024)
+      process.env.PEERUP_DEFAULT_ORG_STORAGE_QUOTA_BYTES ??
+        process.env.ORBIT_DEFAULT_ORG_STORAGE_QUOTA_BYTES ??
+        String(512 * 1024 * 1024)
     ),
     clamavScanUrl: process.env.CLAMAV_SCAN_URL ?? "",
-    allowUnscannedDownloads: process.env.ORBIT_ALLOW_UNSCANNED_DOWNLOADS === "true",
+    allowUnscannedDownloads:
+      (process.env.PEERUP_ALLOW_UNSCANNED_DOWNLOADS ?? process.env.ORBIT_ALLOW_UNSCANNED_DOWNLOADS) ===
+      "true",
     smtpHost: process.env.SMTP_HOST ?? "",
     cronSecret: process.env.CRON_SECRET ?? "",
   };

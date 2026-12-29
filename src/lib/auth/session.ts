@@ -107,6 +107,34 @@ export async function requireOrgPermission(
   };
 }
 
+export async function requireAnyOrgPermission(
+  permissions: Permission[],
+  requestedOrgId?: string | null
+): Promise<AuthenticatedSession & { organisationId: string; role: string; memberStatus: "active" }> {
+  const session = await getSession(requestedOrgId);
+
+  if (!session.organisationId || !session.role || session.memberStatus !== "active") {
+    throw new AuthError("Active organisation membership required", 403);
+  }
+
+  const ctx: AuthzContext = {
+    userId: session.userId,
+    organisationId: session.organisationId,
+    memberStatus: session.memberStatus,
+    role: session.role,
+  };
+
+  if (!permissions.some((p) => hasPermission(ctx, p))) {
+    throw new AuthError(`Missing required permission: ${permissions.join(" or ")}`, 403);
+  }
+
+  return session as AuthenticatedSession & {
+    organisationId: string;
+    role: string;
+    memberStatus: "active";
+  };
+}
+
 export function resolveOrgIdFromRequest(request: Request): string | null {
   const url = new URL(request.url);
   return request.headers.get("x-organisation-id") ?? url.searchParams.get("organisationId");

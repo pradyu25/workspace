@@ -60,7 +60,7 @@ export default function SignupPage() {
       <div className="w-full max-w-md rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-8 shadow-[var(--shadow-md)]">
         <Link href="/" className="flex items-center gap-2.5">
           <BrandMark size={34} />
-          <span className="text-base font-semibold text-[var(--text-main)]">Orbit Workspace</span>
+          <span className="text-base font-semibold text-[var(--text-main)]">Peerup Collective</span>
         </Link>
         <h1 className="mt-8 text-2xl font-semibold tracking-tight text-[var(--text-main)]">Create account</h1>
         <p className="mt-1.5 text-sm text-[var(--text-muted)]">Start or join an isolated organisation workspace.</p>

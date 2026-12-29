@@ -27,7 +27,7 @@ export function getLegalPolicies(operator?: {
       sections: [
         {
           heading: "1. Controller & Contact",
-          body: `This template policy applies to Orbit Workspace operated by ${name}, ${address}. Contact: ${email}. Legal review is required before public launch.`,
+          body: `This template policy applies to Peerup Collective operated by ${name}, ${address}. Contact: ${email}. Legal review is required before public launch.`,
         },
         {
           heading: "2. Information Processed",
@@ -35,7 +35,7 @@ export function getLegalPolicies(operator?: {
         },
         {
           heading: "3. No Advertising Trackers",
-          body: "Orbit Workspace contains no third-party advertising trackers or hidden telemetry. First-party optional analytics is disabled by default and records only minimal, sanitised event metadata when explicitly opted in.",
+          body: "Peerup Collective contains no third-party advertising trackers or hidden telemetry. First-party optional analytics is disabled by default and records only minimal, sanitised event metadata when explicitly opted in.",
         },
         {
           heading: "4. Your Rights & Requests",
@@ -47,7 +47,7 @@ export function getLegalPolicies(operator?: {
       slug: "terms-and-conditions",
       title: "Terms and Conditions",
       version,
-      summary: "Template terms governing access to and use of Orbit Workspace.",
+      summary: "Template terms governing access to and use of Peerup Collective.",
       sections: [
         {
           heading: "1. Operator & Governing Law",
@@ -115,7 +115,7 @@ export function getLegalPolicies(operator?: {
         },
         {
           heading: "2. Malware Scanning Disclosure",
-          body: "Files are marked unscanned unless a self-hosted scanner (such as ClamAV) is configured by the operator. Orbit Workspace never claims a file was scanned when no scanner is connected.",
+          body: "Files are marked unscanned unless a self-hosted scanner (such as ClamAV) is configured by the operator. Peerup Collective never claims a file was scanned when no scanner is connected.",
         },
       ],
     },
@@ -131,7 +131,7 @@ export function getLegalPolicies(operator?: {
         },
         {
           heading: "2. Provisional Brand Notice",
-          body: "The name 'Orbit Workspace' is provisional pending trademark and domain clearance by the operator.",
+          body: "The name 'Peerup Collective' is provisional pending trademark and domain clearance by the operator.",
         },
       ],
     },
@@ -143,7 +143,7 @@ export function getLegalPolicies(operator?: {
       sections: [
         {
           heading: "1. Target Standard",
-          body: "Orbit Workspace targets WCAG 2.2 Level AA compliance, including keyboard navigation, skip links, focus management, reduced-motion support, and tabular alternatives for timelines and charts.",
+          body: "Peerup Collective targets WCAG 2.2 Level AA compliance, including keyboard navigation, skip links, focus management, reduced-motion support, and tabular alternatives for timelines and charts.",
         },
         {
           heading: "2. Reporting Issues",

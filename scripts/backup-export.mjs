@@ -45,7 +45,7 @@ for (const table of tables) {
 }
 
 await client.end();
-const fileName = `orbit-backup-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
+const fileName = `peerup-backup-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
 const dest = path.join(outDir, fileName);
 fs.writeFileSync(dest, JSON.stringify(snapshot, null, 2), "utf8");
 console.log(`Exported backup metadata to ${dest}`);

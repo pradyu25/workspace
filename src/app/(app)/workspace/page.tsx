@@ -85,7 +85,7 @@ export default function DashboardPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "orbit-dashboard-summary.csv";
+    a.download = "peerup-dashboard-summary.csv";
     a.click();
     URL.revokeObjectURL(url);
   }

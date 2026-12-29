@@ -18,7 +18,7 @@ export default function HomePage() {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
             <BrandMark size={32} />
-            <span className="text-base font-semibold tracking-tight text-[var(--text-main)]">Orbit Workspace</span>
+            <span className="text-base font-semibold tracking-tight text-[var(--text-main)]">Peerup Collective</span>
           </Link>
           <nav aria-label="Primary navigation" className="flex items-center gap-3 text-sm">
             <Link href="/legal" className="hidden text-[var(--text-muted)] hover:text-[var(--text-main)] sm:inline">
@@ -47,7 +47,7 @@ export default function HomePage() {
               Plan projects, coordinate teams, and govern decisions in one workspace.
             </h1>
             <p className="mt-5 max-w-xl text-base leading-7 text-[var(--text-muted)]">
-              Orbit Workspace brings together project management, Kanban boards, interactive Gantt timelines, real-time messaging, private file management, collaborative documents, approvals, and enterprise administration — built exclusively on open-source libraries.
+              Peerup Collective brings together project management, Kanban boards, interactive Gantt timelines, real-time messaging, private file management, collaborative documents, approvals, and enterprise administration — built exclusively on open-source libraries.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
@@ -111,7 +111,7 @@ export default function HomePage() {
 
       <footer className="border-t border-[var(--border-default)] bg-[var(--bg-surface)] py-8">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 text-xs text-[var(--text-subtle)] sm:px-6">
-          <p>Orbit Workspace — Independent provisional product name. Open-source stack.</p>
+          <p>Peerup Collective — Independent provisional product name. Open-source stack.</p>
           <div className="flex flex-wrap gap-4">
             <Link href="/legal/privacy-policy" className="hover:text-[var(--text-main)]">Privacy Policy</Link>
             <Link href="/legal/terms-and-conditions" className="hover:text-[var(--text-main)]">Terms</Link>

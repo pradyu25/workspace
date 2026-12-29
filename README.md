@@ -1,8 +1,8 @@
-# Orbit Workspace
+# Peerup Collective
 
-Orbit Workspace is an independent, industry-neutral, multi-tenant enterprise project management and collaboration platform built with Next.js App Router (16.5.3), React 19, TypeScript (strict), Tailwind CSS v4, PostgreSQL, Supabase (Auth, Realtime, private Storage), Tiptap, Yjs, dnd-kit, Recharts, and Motion.
+Peerup Collective is an independent, industry-neutral, multi-tenant enterprise project management and collaboration platform built with Next.js App Router (16.5.3), React 19, TypeScript (strict), Tailwind CSS v4, PostgreSQL, Supabase (Auth, Realtime, private Storage), Tiptap, Yjs, dnd-kit, Recharts, and Motion.
 
-> **Product name notice:** "Orbit Workspace" is a provisional working name pending trademark and domain availability verification.
+> **Product name notice:** "Peerup Collective" (`peerup.in`) is the configured workspace brand. Verify trademark and legal disclosures prior to public launch.
 
 ## Features Implemented
 

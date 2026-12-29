@@ -47,7 +47,7 @@ export default function ReportsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "orbit-schedule-report.csv";
+    a.download = "peerup-schedule-report.csv";
     a.click();
     URL.revokeObjectURL(url);
   }

@@ -36,10 +36,23 @@ export interface ProjectRecord {
   updated_at: string;
 }
 
+export interface TeamRecord {
+  id: string;
+  organisation_id: string;
+  department_id: string | null;
+  name: string;
+  description: string | null;
+  lead_user_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface TaskRecord {
   id: string;
   organisation_id: string | null;
-  project_id: string;
+  project_id: string | null;
+  team_id: string | null;
+  is_daily: boolean;
   title: string;
   description: string | null;
   status: "todo" | "in_progress" | "in_review" | "done" | "cancelled";
