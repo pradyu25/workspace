@@ -5,10 +5,12 @@ import { hasPermission, type AuthzContext, type Permission } from "@/lib/auth/pe
 export interface AuthenticatedSession {
   userId: string;
   email: string | null;
+  emailConfirmedAt: string | null;
   displayName: string | null;
   organisationId: string | null;
   role: string | null;
   memberStatus: AuthzContext["memberStatus"] | null;
+  customPermissions: Permission[];
   timezone: string;
 }
 
@@ -65,13 +67,32 @@ export async function getSession(requestedOrgId?: string | null): Promise<Authen
       );
 
   const membership = memberRes.rows[0];
+  let customPermissions: Permission[] = [];
+  if (membership?.organisation_id && membership.status === "active") {
+    try {
+      const permRes = await query<{ permission_key: Permission }>(
+        `select distinct rp.permission_key
+         from user_role_assignments ura
+         join roles r on r.id = ura.role_id and r.organisation_id = ura.organisation_id
+         join role_permissions rp on rp.role_id = r.id
+         where ura.organisation_id = $1 and ura.user_id = $2`,
+        [membership.organisation_id, user.id]
+      );
+      customPermissions = permRes.rows.map((r) => r.permission_key);
+    } catch {
+      // Custom role tables may not be migrated in minimal dev setups.
+    }
+  }
+
   return {
     userId: user.id,
     email: user.email ?? null,
+    emailConfirmedAt: user.email_confirmed_at ?? null,
     displayName: profile?.display_name ?? user.email ?? null,
     organisationId: membership?.organisation_id ?? null,
     role: membership?.role ?? null,
     memberStatus: membership?.status ?? null,
+    customPermissions,
     timezone: profile?.timezone ?? "UTC",
   };
 }
@@ -92,6 +113,7 @@ export async function requireOrgPermission(
       organisationId: session.organisationId,
       memberStatus: session.memberStatus,
       role: session.role,
+      customPermissions: session.customPermissions,
     },
     permission
   );
@@ -122,6 +144,7 @@ export async function requireAnyOrgPermission(
     organisationId: session.organisationId,
     memberStatus: session.memberStatus,
     role: session.role,
+    customPermissions: session.customPermissions,
   };
 
   if (!permissions.some((p) => hasPermission(ctx, p))) {
@@ -138,4 +161,61 @@ export async function requireAnyOrgPermission(
 export function resolveOrgIdFromRequest(request: Request): string | null {
   const url = new URL(request.url);
   return request.headers.get("x-organisation-id") ?? url.searchParams.get("organisationId");
+}
+
+export async function isActiveOrgMember(organisationId: string, userId: string): Promise<boolean> {
+  const res = await query(
+    `select 1 from organisation_members where organisation_id = $1 and user_id = $2 and status = 'active' limit 1`,
+    [organisationId, userId]
+  );
+  return Boolean(res.rows[0]);
+}
+
+export async function isProjectAccessible(params: {
+  organisationId: string;
+  projectId: string;
+  userId: string;
+  role: string;
+}): Promise<boolean> {
+  if (params.role === "owner" || params.role === "super_admin") {
+    const res = await query(
+      `select 1 from projects where id = $1 and organization_id = $2 limit 1`,
+      [params.projectId, params.organisationId]
+    );
+    return Boolean(res.rows[0]);
+  }
+  const res = await query(
+    `select 1 from projects p
+     where p.id = $1 and p.organization_id = $2
+       and (
+         p.owner_id = $3
+         or p.manager_id = $3
+         or exists (select 1 from project_members pm where pm.project_id = p.id and pm.user_id = $3)
+         or (p.visibility = 'organisation' and $4 <> 'external_guest')
+       )
+     limit 1`,
+    [params.projectId, params.organisationId, params.userId, params.role]
+  );
+  return Boolean(res.rows[0]);
+}
+
+export async function assertResourceInOrg(
+  table: "departments" | "teams" | "projects" | "folders" | "files" | "documents" | "tasks",
+  id: string,
+  organisationId: string
+): Promise<boolean> {
+  if (table === "projects") {
+    const res = await query(`select 1 from projects where id = $1 and organization_id = $2 limit 1`, [id, organisationId]);
+    return Boolean(res.rows[0]);
+  }
+  if (table === "tasks") {
+    const res = await query(
+      `select 1 from tasks t left join projects p on p.id = t.project_id
+       where t.id = $1 and coalesce(t.organisation_id, p.organization_id) = $2 limit 1`,
+      [id, organisationId]
+    );
+    return Boolean(res.rows[0]);
+  }
+  const res = await query(`select 1 from ${table} where id = $1 and organisation_id = $2 limit 1`, [id, organisationId]);
+  return Boolean(res.rows[0]);
 }

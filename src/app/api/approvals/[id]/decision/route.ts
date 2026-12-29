@@ -64,7 +64,21 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       );
 
       let updatedSteps = steps;
-      if (parsed.decision === "delegated" && parsed.delegateToUserId) {
+      if (parsed.decision === "delegated") {
+        if (!parsed.delegateToUserId) {
+          return { error: "A delegate user is required when delegating an approval", status: 400 as const };
+        }
+        if (parsed.delegateToUserId === req.requested_by) {
+          return { error: "Segregation of duties: cannot delegate approval to the requester", status: 403 as const };
+        }
+        const delegateRes = await client.query(
+          `select 1 from organisation_members
+           where organisation_id = $1 and user_id = $2 and status = 'active' limit 1`,
+          [session.organisationId, parsed.delegateToUserId]
+        );
+        if (!delegateRes.rows[0]) {
+          return { error: "Delegate must be an active member of this organisation", status: 400 as const };
+        }
         updatedSteps = steps.map((s) =>
           s.reviewerId === session.userId ? { ...s, reviewerId: parsed.delegateToUserId! } : s
         );

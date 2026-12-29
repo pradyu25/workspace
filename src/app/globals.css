@@ -1,65 +1,101 @@
 @import "tailwindcss";
 
+/* ── Palette B: Graphite Sunshine (Light Editorial Flagship) ────────────── */
 :root {
-  --bg-app: #f5f7fb;
+  --theme-name: "graphite";
+  --bg-app: #f6f7f9;
   --bg-surface: #ffffff;
-  --bg-subtle: #eef2f7;
-  --bg-sidebar: #111827;
-  --bg-sidebar-hover: #1f2937;
-  --bg-sidebar-active: rgba(52, 85, 219, 0.24);
-  --text-main: #111827;
-  --text-muted: #4b5563;
-  --text-subtle: #6b7280;
-  --text-sidebar: #e5e7eb;
-  --text-sidebar-muted: #9ca3af;
-  --border-default: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --primary: #3455db;
-  --primary-hover: #2844b8;
-  --primary-soft: #eef2ff;
-  --primary-text: #ffffff;
-  --success: #147d50;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #eceef2;
+  --bg-glass: rgba(246, 247, 249, 0.82);
+  --bg-sidebar: #16181d;
+  --bg-sidebar-hover: #21242c;
+  --bg-sidebar-active: #252932;
+
+  --text-main: #14161a;
+  --text-muted: #525866;
+  --text-subtle: #646b79;
+  --text-sidebar: #f4f5f7;
+  --text-sidebar-muted: #98a0ae;
+
+  --border-default: #e3e6ec;
+  --border-strong: #cdd2dc;
+  --border-chrome: rgba(20, 22, 26, 0.14);
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+
+  /* Sunshine Yellow accent — ALWAYS pair with dark graphite ink (--primary-text) */
+  --primary: #facc15;
+  --primary-hover: #eab308;
+  --primary-soft: #fef9c3;
+  --primary-text: #14161a;
+  --primary-ink: #854d0e;
+  --primary-glow: rgba(250, 204, 21, 0.3);
+  --brand-mark-bg: #facc15;
+  --brand-mark-fg: #14161a;
+  --accent-bar: #facc15;
+  --chart-secondary: #16181d;
+
+  --success: #059669;
   --success-soft: #ecfdf5;
-  --warning: #a65c09;
+  --warning: #b45309;
   --warning-soft: #fffbeb;
-  --danger: #c32936;
+  --danger: #dc2626;
   --danger-soft: #fef2f2;
-  --review: #7042c8;
-  --review-soft: #f5f3ff;
-  --shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.05);
-  --shadow-md: 0 4px 12px rgba(17, 24, 39, 0.08);
-  --shadow-lg: 0 18px 40px rgba(17, 24, 39, 0.14);
+  --review: #4f46e5;
+  --review-soft: #eef2ff;
+
+  --shadow-sm: 0 1px 2px rgba(20, 22, 26, 0.04);
+  --shadow-md: 0 6px 18px rgba(20, 22, 26, 0.07);
+  --shadow-lg: 0 22px 48px rgba(20, 22, 26, 0.14);
 }
 
+/* ── Palette A: Obsidian Crimson (Dark Precision Flagship) ──────────────── */
 .dark {
-  --bg-app: #0b1120;
-  --bg-surface: #111827;
-  --bg-subtle: #1e293b;
-  --bg-sidebar: #090d16;
-  --bg-sidebar-hover: #161f33;
-  --bg-sidebar-active: rgba(91, 123, 250, 0.22);
-  --text-main: #f1f5f9;
-  --text-muted: #cbd5e1;
-  --text-subtle: #94a3b8;
-  --text-sidebar: #f1f5f9;
-  --text-sidebar-muted: #94a3b8;
-  --border-default: #1f2937;
-  --border-strong: #334155;
-  --primary: #5b7bfa;
-  --primary-hover: #4c6ef5;
-  --primary-soft: rgba(91, 123, 250, 0.16);
+  --theme-name: "obsidian";
+  --bg-app: #070709;
+  --bg-surface: #111216;
+  --bg-elevated: #17191f;
+  --bg-subtle: #181a21;
+  --bg-glass: rgba(11, 12, 15, 0.8);
+  --bg-sidebar: #0b0c0f;
+  --bg-sidebar-hover: #14161c;
+  --bg-sidebar-active: rgba(225, 29, 72, 0.12);
+
+  --text-main: #f4f5f7;
+  --text-muted: #a1a7b3;
+  --text-subtle: #7f8796;
+  --text-sidebar: #f4f5f7;
+  --text-sidebar-muted: #8a92a1;
+
+  --border-default: #22252d;
+  --border-strong: #323642;
+  --border-chrome: rgba(198, 204, 214, 0.22);
+  --sidebar-border: rgba(198, 204, 214, 0.1);
+
+  /* Surgical Laser Crimson accent — ≤2% visual budget */
+  --primary: #e11d48;
+  --primary-hover: #ff2a54;
+  --primary-soft: rgba(225, 29, 72, 0.14);
   --primary-text: #ffffff;
-  --success: #34d399;
-  --success-soft: rgba(16, 185, 129, 0.16);
-  --warning: #fbbf24;
-  --warning-soft: rgba(245, 158, 11, 0.16);
-  --danger: #f87171;
-  --danger-soft: rgba(239, 68, 68, 0.16);
-  --review: #c084fc;
-  --review-soft: rgba(168, 85, 247, 0.16);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.38);
-  --shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.52);
+  --primary-ink: #ff4d73;
+  --primary-glow: rgba(255, 42, 84, 0.32);
+  --brand-mark-bg: linear-gradient(145deg, #1e2028 0%, #0d0e12 100%);
+  --brand-mark-fg: #f4f5f7;
+  --accent-bar: #ff2a54;
+  --chart-secondary: #a1a7b3;
+
+  --success: #10b981;
+  --success-soft: rgba(16, 185, 129, 0.14);
+  --warning: #f59e0b;
+  --warning-soft: rgba(245, 158, 11, 0.14);
+  --danger: #ff3b61;
+  --danger-soft: rgba(225, 29, 72, 0.15);
+  --review: #a78bfa;
+  --review-soft: rgba(167, 139, 250, 0.14);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 @theme inline {
@@ -83,6 +119,11 @@
 
 html {
   scroll-behavior: smooth;
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
 }
 
 body {
@@ -90,6 +131,13 @@ body {
   color: var(--text-main);
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: var(--primary-soft);
+  color: var(--text-main);
 }
 
 button,
@@ -100,8 +148,33 @@ select {
 }
 
 :focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--accent-bar);
   outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.chrome-card {
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.chrome-card:hover {
+  border-color: var(--border-chrome);
+}
+
+.live-dot {
+  position: relative;
+  display: inline-flex;
+  height: 7px;
+  width: 7px;
+  border-radius: 9999px;
+  background: var(--accent-bar);
+  box-shadow: 0 0 10px var(--primary-glow);
 }
 
 .skip-link {
@@ -110,7 +183,7 @@ select {
   left: 1rem;
   z-index: 100;
   background: var(--primary);
-  color: #ffffff;
+  color: var(--primary-text);
   padding: 0.625rem 1rem;
   border-radius: 0.5rem;
   font-weight: 600;
@@ -122,8 +195,8 @@ select {
 }
 
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
@@ -135,22 +208,46 @@ select {
   border-radius: 999px;
 }
 
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-subtle);
+}
+
+/* Recharts dark/light tooltip legibility */
+.recharts-default-tooltip {
+  background: var(--bg-elevated) !important;
+  border: 1px solid var(--border-chrome) !important;
+  border-radius: 10px !important;
+  color: var(--text-main) !important;
+  box-shadow: var(--shadow-md) !important;
+}
+
+.recharts-tooltip-label {
+  color: var(--text-main) !important;
+  font-weight: 600 !important;
+}
+
+.recharts-tooltip-item {
+  color: var(--text-muted) !important;
+}
+
 .ProseMirror {
   outline: none;
-  min-height: 320px;
-  line-height: 1.7;
+  min-height: 360px;
+  line-height: 1.72;
   color: var(--text-main);
 }
 
 .ProseMirror h1 {
   font-size: 1.75rem;
   font-weight: 700;
+  letter-spacing: -0.02em;
   margin: 1.25rem 0 0.75rem;
 }
 
 .ProseMirror h2 {
   font-size: 1.35rem;
   font-weight: 600;
+  letter-spacing: -0.015em;
   margin: 1.1rem 0 0.6rem;
 }
 
@@ -189,10 +286,16 @@ select {
 }
 
 .ProseMirror blockquote {
-  border-left: 3px solid var(--primary);
+  border-left: 3px solid var(--accent-bar);
   padding-left: 1rem;
   color: var(--text-muted);
   margin: 0.75rem 0;
+}
+
+.ProseMirror a {
+  color: var(--primary-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .ProseMirror code {
@@ -224,6 +327,6 @@ select {
   }
   body {
     background: #ffffff !important;
-    color: #111827 !important;
+    color: #14161a !important;
   }
 }

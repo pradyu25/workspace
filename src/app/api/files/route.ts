@@ -10,11 +10,12 @@ export async function GET(request: Request) {
     const projectId = url.searchParams.get("projectId");
     const { limit, offset } = parsePagination(request, 50, 100);
 
-    const params: unknown[] = [session.organisationId, session.userId, limit, offset];
+    const isPrivileged = session.role === "owner" || session.role === "super_admin";
+    const params: unknown[] = [session.organisationId, session.userId, limit, offset, isPrivileged, session.role];
     const filters = [
       "f.organisation_id = $1",
       "f.deleted_at is null",
-      "(f.visibility = 'organisation' or f.uploaded_by = $2 or exists (select 1 from file_permissions fp where fp.file_id = f.id and fp.user_id = $2 and fp.can_view))",
+      `($5::boolean or f.uploaded_by = $2 or (f.visibility = 'organisation' and $6 <> 'external_guest') or exists (select 1 from file_permissions fp where fp.file_id = f.id and fp.user_id = $2 and fp.can_view))`,
     ];
     if (folderId) {
       params.push(folderId);
@@ -35,9 +36,11 @@ export async function GET(request: Request) {
       ),
       query(
         `select id, project_id, parent_folder_id, name, visibility, created_at
-         from folders where organisation_id = $1 and deleted_at is null
+         from folders
+         where organisation_id = $1 and deleted_at is null
+           and ($3::boolean or created_by = $2 or (visibility = 'organisation' and $4 <> 'external_guest'))
          order by name asc`,
-        [session.organisationId]
+        [session.organisationId, session.userId, isPrivileged, session.role]
       ),
       query(
         `select storage_quota_bytes, storage_used_bytes from organisations where id = $1`,

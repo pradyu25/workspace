@@ -109,6 +109,9 @@ function MyWorkContent() {
   const [taskIsDaily, setTaskIsDaily] = useState(true);
   const [taskAssigneeIds, setTaskAssigneeIds] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [quickTitle, setQuickTitle] = useState("");
+  const [addingQuick, setAddingQuick] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -277,19 +280,79 @@ function MyWorkContent() {
     }
   }
 
-  async function toggleComplete(task: TaskRow) {
-    const nextStatus = task.status === "done" ? "todo" : "done";
-    const res = await fetch(`/api/tasks/${task.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: nextStatus, version: task.version }),
-    });
-    const body = await res.json();
-    if (!res.ok) {
-      notify("Could not update task", body.error ?? "Conflict or permission denied", "error");
-      return;
+  async function quickAddTask(e: FormEvent) {
+    e.preventDefault();
+    const title = quickTitle.trim();
+    if (!title || addingQuick) return;
+    setAddingQuick(true);
+    try {
+      const res = await fetch("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          projectId: null,
+          teamId: teamFilter !== "all" ? teamFilter : null,
+          isDaily: true,
+          priority: "medium",
+          dueDate: todayIsoDate(),
+          assigneeIds: [],
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        notify("Could not add task", body.error ?? "Permission denied or invalid input", "error");
+        return;
+      }
+      setQuickTitle("");
+      notify("Daily task added", title, "success");
+      void load();
+    } finally {
+      setAddingQuick(false);
     }
-    void load();
+  }
+
+  async function toggleComplete(task: TaskRow) {
+    if (togglingId === task.id) return;
+    const prevStatus = task.status;
+    const nextStatus = task.status === "done" ? "todo" : "done";
+    setTogglingId(task.id);
+    setTasks((prev) =>
+      prev.map((row) => (row.id === task.id ? { ...row, status: nextStatus } : row))
+    );
+    try {
+      const res = await fetch(`/api/tasks/${task.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus, version: task.version }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        setTasks((prev) =>
+          prev.map((row) => (row.id === task.id ? { ...row, status: prevStatus } : row))
+        );
+        notify("Could not update task", body.error ?? "Conflict or permission denied", "error");
+        return;
+      }
+      if (body.data?.version !== undefined) {
+        setTasks((prev) =>
+          prev.map((row) =>
+            row.id === task.id
+              ? { ...row, status: body.data.status ?? nextStatus, version: body.data.version }
+              : row
+          )
+        );
+      } else {
+        void load();
+      }
+    } catch {
+      setTasks((prev) =>
+        prev.map((row) => (row.id === task.id ? { ...row, status: prevStatus } : row))
+      );
+      notify("Could not update task", "Network error", "error");
+    } finally {
+      setTogglingId(null);
+    }
   }
 
   async function markAllRead() {
@@ -341,18 +404,43 @@ function MyWorkContent() {
                   Tasks ({filteredTasks.length})
                 </h2>
                 <div className="flex flex-wrap gap-1.5">
-                  {(["all", "due_today", "overdue", "blocked"] as const).map((key) => (
+                  {(
+                    [
+                      ["all", "All"],
+                      ["due_today", "Due today"],
+                      ["overdue", "Overdue"],
+                      ["blocked", "Blocked"],
+                    ] as const
+                  ).map(([key, label]) => (
                     <Button
                       key={key}
                       size="sm"
                       variant={scheduleFilter === key ? "primary" : "secondary"}
                       onClick={() => setScheduleFilter(key)}
                     >
-                      {key.replace("_", " ")}
+                      {label}
                     </Button>
                   ))}
                 </div>
               </div>
+
+              <form onSubmit={quickAddTask} className="flex items-center gap-2">
+                <Input
+                  value={quickTitle}
+                  onChange={(e) => setQuickTitle(e.target.value)}
+                  placeholder="Quick-add a daily task due today..."
+                  aria-label="Quick-add daily task"
+                  className="h-9 text-xs"
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={addingQuick || !quickTitle.trim()}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {addingQuick ? "Adding..." : "Add"}
+                </Button>
+              </form>
 
               <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-default)] pt-3">
                 <div className="flex flex-wrap gap-1">
@@ -370,7 +458,7 @@ function MyWorkContent() {
                       onClick={() => setScopeFilter(key)}
                       className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
                         scopeFilter === key
-                          ? "bg-[var(--primary-soft)] text-[var(--primary)]"
+                          ? "bg-[var(--primary-soft)] text-[var(--primary-ink)]"
                           : "bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
                       }`}
                     >
@@ -423,9 +511,10 @@ function MyWorkContent() {
                       <div className="flex min-w-0 flex-1 items-start gap-3">
                         <button
                           type="button"
+                          disabled={togglingId === t.id}
                           onClick={() => void toggleComplete(t)}
                           aria-label={isDone ? `Reopen ${t.title}` : `Mark ${t.title} complete`}
-                          className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md border transition-colors ${
+                          className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md border transition-colors disabled:opacity-50 ${
                             isDone
                               ? "border-[var(--success)] bg-[var(--success)] text-white"
                               : "border-[var(--border-strong)] text-transparent hover:border-[var(--primary)]"
@@ -437,7 +526,7 @@ function MyWorkContent() {
                           {t.project_id ? (
                             <Link
                               href={`/projects/${t.project_id}`}
-                              className={`text-sm font-medium hover:text-[var(--primary)] ${
+                              className={`text-sm font-medium hover:text-[var(--primary-ink)] ${
                                 isDone ? "line-through text-[var(--text-subtle)]" : "text-[var(--text-main)]"
                               }`}
                             >

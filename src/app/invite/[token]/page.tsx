@@ -48,7 +48,7 @@ function AcceptInviteContent() {
         <Button size="lg" onClick={accept} disabled={busy}>
           {busy ? "Verifying..." : "Accept invitation"}
         </Button>
-        <Link href="/login" className="mt-2 text-xs font-medium text-[var(--primary)] hover:underline">
+        <Link href="/login" className="mt-2 text-xs font-medium text-[var(--primary-ink)] hover:underline">
           Sign in with a different account
         </Link>
       </div>

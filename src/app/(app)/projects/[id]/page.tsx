@@ -3,11 +3,12 @@
 import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { Archive, Plus } from "lucide-react";
+import { Archive, Plus, Trash2 } from "lucide-react";
 import {
   Badge,
   Button,
   Card,
+  ConfirmDialog,
   ErrorBanner,
   Input,
   Modal,
@@ -15,8 +16,10 @@ import {
   ScheduleHealthBadge,
   Select,
   SkeletonGrid,
+  SlideOverDrawer,
 } from "@/components/ui/primitives";
 import { KanbanBoard, type KanbanTask } from "@/components/kanban/kanban-board";
+import { TaskInspectorExtras } from "@/components/kanban/task-inspector";
 import { GanttTimeline } from "@/components/timeline/gantt-timeline";
 import { useToast } from "@/components/providers";
 import type { ScheduleHealth } from "@/lib/domain/deadlines";
@@ -38,6 +41,10 @@ const TABS = [
 
 type ProjectTab = (typeof TABS)[number];
 
+interface ProjectTask extends KanbanTask {
+  start_date?: string | null;
+}
+
 interface ProjectDetailPayload {
   project: {
     id: string;
@@ -53,7 +60,7 @@ interface ProjectDetailPayload {
   };
   progress: { percent: number; completedCount: number; applicableCount: number; blockers: string[] };
   schedule: { health: ScheduleHealth; daysRemaining: number | null };
-  tasks: KanbanTask[];
+  tasks: ProjectTask[];
   milestones: Array<{ id: string; title: string; due_date: string; original_due_date: string }>;
   members: Array<{ user_id: string; project_role: string; display_name: string | null; email: string | null }>;
   risks: Array<{ id: string; title: string; severity: string; status: string }>;
@@ -67,10 +74,14 @@ function ProjectWorkspaceContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [taskModal, setTaskModal] = useState(false);
+  const [creatingTask, setCreatingTask] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
   const [taskPriority, setTaskPriority] = useState<"low" | "medium" | "high" | "urgent">("medium");
   const [taskStart, setTaskStart] = useState("");
   const [taskDue, setTaskDue] = useState("");
+  const [archiveConfirm, setArchiveConfirm] = useState(false);
+  const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null);
+  const [deletingTask, setDeletingTask] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -102,33 +113,41 @@ function ProjectWorkspaceContent() {
       .finally(() => {
         if (active) setLoading(false);
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [params.id]);
 
   async function createTask(event: FormEvent) {
     event.preventDefault();
-    const res = await fetch("/api/tasks", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        projectId: params.id,
-        title: taskTitle,
-        priority: taskPriority,
-        startDate: taskStart || null,
-        dueDate: taskDue ? new Date(taskDue).toISOString() : null,
-      }),
-    });
-    const body = await res.json();
-    if (!res.ok) {
-      notify("Task creation failed", body.error ?? "Error", "error");
-      return;
+    if (creatingTask) return;
+    setCreatingTask(true);
+    try {
+      const res = await fetch("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: params.id,
+          title: taskTitle.trim(),
+          priority: taskPriority,
+          startDate: taskStart || null,
+          dueDate: taskDue ? `${taskDue}T23:59:59.000Z` : null,
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        notify("Task creation failed", body.error ?? "Error", "error");
+        return;
+      }
+      notify("Task created", taskTitle, "success");
+      setTaskTitle("");
+      setTaskStart("");
+      setTaskDue("");
+      setTaskModal(false);
+      void load();
+    } finally {
+      setCreatingTask(false);
     }
-    notify("Task created", taskTitle, "success");
-    setTaskTitle("");
-    setTaskStart("");
-    setTaskDue("");
-    setTaskModal(false);
-    void load();
   }
 
   async function moveTask(
@@ -150,16 +169,41 @@ function ProjectWorkspaceContent() {
     void load();
   }
 
-  async function toggleArchive() {
+  async function deleteTask(taskId: string) {
+    setDeletingTask(true);
+    try {
+      const res = await fetch(`/api/tasks/${taskId}`, { method: "DELETE" });
+      const body = await res.json();
+      if (!res.ok) {
+        notify("Delete failed", body.error ?? "Permission denied", "error");
+        return;
+      }
+      notify("Task deleted", undefined, "success");
+      setSelectedTask(null);
+      void load();
+    } finally {
+      setDeletingTask(false);
+    }
+  }
+
+  async function confirmArchiveToggle() {
     if (!detail) return;
-    const res = await fetch(`/api/projects/${params.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ archived: !detail.project.archived_at }),
-    });
-    if (res.ok) {
+    setArchiveConfirm(false);
+    try {
+      const res = await fetch(`/api/projects/${params.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ archived: !detail.project.archived_at }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        notify("Action blocked", body.error ?? "Insufficient permissions.", "error");
+        return;
+      }
       notify(detail.project.archived_at ? "Project restored" : "Project archived", undefined, "success");
       void load();
+    } catch {
+      notify("Action failed", "Network error.", "error");
     }
   }
 
@@ -171,7 +215,14 @@ function ProjectWorkspaceContent() {
       .filter((t) => t.due_date)
       .map((t) => {
         const end = String(t.due_date).slice(0, 10);
-        return { id: t.id, title: t.title, startDate: end, endDate: end };
+        const start = t.start_date ? String(t.start_date).slice(0, 10) : end;
+        return {
+          id: t.id,
+          title: t.title,
+          startDate: start <= end ? start : end,
+          endDate: end,
+          progressPercent: t.status === "done" ? 100 : t.status === "in_review" ? 75 : t.status === "in_progress" ? 45 : 0,
+        };
       }),
     ...detail.milestones.map((m) => ({
       id: m.id,
@@ -183,6 +234,14 @@ function ProjectWorkspaceContent() {
     })),
   ];
 
+  const moduleHref = (target: ProjectTab) => {
+    const q = `?projectId=${encodeURIComponent(params.id)}`;
+    if (target === "Chat") return `/messages${q}`;
+    if (target === "Activity") return `/admin`;
+    if (target === "Settings") return `/settings`;
+    return `/${target.toLowerCase()}${q}`;
+  };
+
   return (
     <div>
       <PageHeader
@@ -192,7 +251,7 @@ function ProjectWorkspaceContent() {
         actions={
           <>
             <ScheduleHealthBadge health={detail.schedule.health} />
-            <Button size="sm" variant="secondary" onClick={toggleArchive}>
+            <Button size="sm" variant="secondary" onClick={() => setArchiveConfirm(true)}>
               <Archive className="h-3.5 w-3.5" />
               {detail.project.archived_at ? "Restore" : "Archive"}
             </Button>
@@ -220,7 +279,7 @@ function ProjectWorkspaceContent() {
             onClick={() => setTab(item)}
             className={`whitespace-nowrap border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
               tab === item
-                ? "border-[var(--primary)] text-[var(--primary)]"
+                ? "border-[var(--accent-bar)] text-[var(--text-main)]"
                 : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-main)]"
             }`}
           >
@@ -233,8 +292,14 @@ function ProjectWorkspaceContent() {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <Card className="p-5">
             <p className="text-xs text-[var(--text-subtle)]">Calculated Progress ({detail.project.progress_method})</p>
-            <p className="mt-2 text-3xl font-semibold">{detail.progress.percent.toFixed(0)}%</p>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">
+            <p className="mt-2 text-3xl font-semibold tabular-nums">{detail.progress.percent.toFixed(0)}%</p>
+            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+              <div
+                style={{ width: `${detail.progress.percent}%`, background: "var(--primary)" }}
+                className="h-full rounded-full"
+              />
+            </div>
+            <p className="mt-2 text-xs text-[var(--text-muted)] tabular-nums">
               {detail.progress.completedCount} / {detail.progress.applicableCount} items complete
             </p>
             {detail.progress.blockers.map((b) => (
@@ -243,25 +308,35 @@ function ProjectWorkspaceContent() {
           </Card>
           <Card className="p-5">
             <p className="text-xs text-[var(--text-subtle)]">Schedule</p>
-            <p className="mt-2 text-lg font-semibold">{detail.project.due_date ? String(detail.project.due_date).slice(0, 10) : "No deadline set"}</p>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">
+            <p className="mt-2 font-mono text-lg font-semibold tabular-nums">
+              {detail.project.due_date ? String(detail.project.due_date).slice(0, 10) : "No deadline set"}
+            </p>
+            <p className="mt-1 text-xs text-[var(--text-muted)] tabular-nums">
               Original: {detail.project.original_due_date ? String(detail.project.original_due_date).slice(0, 10) : "—"}
             </p>
           </Card>
           <Card className="p-5">
             <p className="text-xs text-[var(--text-subtle)]">Members & Risks</p>
-            <p className="mt-2 text-lg font-semibold">{detail.members.length} members · {detail.risks.length} risks</p>
+            <p className="mt-2 text-lg font-semibold tabular-nums">
+              {detail.members.length} members · {detail.risks.length} risks
+            </p>
           </Card>
         </div>
       )}
 
-      {tab === "Board" && <KanbanBoard tasks={detail.tasks} onTaskMove={moveTask} />}
+      {tab === "Board" && (
+        <KanbanBoard
+          tasks={detail.tasks}
+          onTaskMove={moveTask}
+          onTaskClick={(task) => setSelectedTask(task)}
+        />
+      )}
 
       {tab === "Tasks" && (
         <Card className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-[var(--border-default)] text-xs uppercase text-[var(--text-subtle)]">
+              <tr className="border-b border-[var(--border-default)] text-[11px] font-semibold uppercase tracking-wider text-[var(--text-subtle)]">
                 <th className="px-4 py-3">Task</th>
                 <th className="px-4 py-3">Stage</th>
                 <th className="px-4 py-3">Status</th>
@@ -270,11 +345,15 @@ function ProjectWorkspaceContent() {
             </thead>
             <tbody>
               {detail.tasks.map((t) => (
-                <tr key={t.id} className="border-b border-[var(--border-default)] last:border-0">
+                <tr
+                  key={t.id}
+                  onClick={() => setSelectedTask(t)}
+                  className="cursor-pointer border-b border-[var(--border-default)] last:border-0 hover:bg-[var(--bg-subtle)]/50"
+                >
                   <td className="px-4 py-3 font-medium">{t.title}</td>
-                  <td className="px-4 py-3 text-[var(--text-muted)]">{t.stage_key}</td>
-                  <td className="px-4 py-3"><Badge tone="neutral">{t.status}</Badge></td>
-                  <td className="px-4 py-3 capitalize text-[var(--text-muted)]">{t.priority}</td>
+                  <td className="px-4 py-3 text-xs text-[var(--text-muted)]">{t.stage_key}</td>
+                  <td className="px-4 py-3"><Badge tone="neutral">{t.status.replace(/_/g, " ")}</Badge></td>
+                  <td className="px-4 py-3 text-xs capitalize text-[var(--text-muted)]">{t.priority}</td>
                 </tr>
               ))}
             </tbody>
@@ -286,7 +365,7 @@ function ProjectWorkspaceContent() {
 
       {tab === "Members" && (
         <Card className="p-5">
-          <h2 className="text-sm font-semibold mb-3">Project Members</h2>
+          <h2 className="mb-3 text-sm font-semibold">Project Members</h2>
           <ul className="divide-y divide-[var(--border-default)] text-sm">
             {detail.members.map((m) => (
               <li key={m.user_id} className="flex items-center justify-between py-2.5">
@@ -298,40 +377,116 @@ function ProjectWorkspaceContent() {
         </Card>
       )}
 
-      {(tab === "Calendar" || tab === "Chat" || tab === "Files" || tab === "Documents" || tab === "Approvals" || tab === "Activity" || tab === "Settings") && (
+      {(tab === "Calendar" ||
+        tab === "Chat" ||
+        tab === "Files" ||
+        tab === "Documents" ||
+        tab === "Approvals" ||
+        tab === "Activity" ||
+        tab === "Settings") && (
         <Card className="p-6">
           <h2 className="text-sm font-semibold text-[var(--text-main)]">{tab}</h2>
           <p className="mt-1.5 text-sm text-[var(--text-muted)]">
-            Open the dedicated workspace module filtered to this project:
+            Jump straight into the {tab.toLowerCase()} workspace module scoped to this project.
           </p>
           <div className="mt-4">
-            <Link
-              href={
-                tab === "Chat"
-                  ? "/messages"
-                  : tab === "Activity"
-                  ? "/admin"
-                  : tab === "Settings"
-                  ? "/settings"
-                  : `/${tab.toLowerCase()}`
-              }
-            >
-              <Button variant="secondary">Go to {tab}</Button>
+            <Link href={moduleHref(tab)}>
+              <Button variant="secondary">Open {tab}</Button>
             </Link>
           </div>
         </Card>
       )}
 
+      <SlideOverDrawer
+        open={Boolean(selectedTask)}
+        onClose={() => setSelectedTask(null)}
+        title={selectedTask?.title ?? "Task details"}
+        subtitle={`Stage: ${selectedTask?.stage_key ?? ""} · Version v${selectedTask?.version ?? 1}`}
+      >
+        {selectedTask && (
+          <div className="space-y-5 text-sm">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <p className="text-xs text-[var(--text-subtle)]">Status</p>
+                <div className="mt-1">
+                  <Badge tone="primary">{selectedTask.status.replace(/_/g, " ")}</Badge>
+                </div>
+              </div>
+              <div>
+                <p className="text-xs text-[var(--text-subtle)]">Priority</p>
+                <p className="mt-1 font-medium capitalize">{selectedTask.priority}</p>
+              </div>
+              <div>
+                <p className="text-xs text-[var(--text-subtle)]">Start date</p>
+                <p className="mt-1 font-mono text-xs tabular-nums">
+                  {selectedTask.start_date ? String(selectedTask.start_date).slice(0, 10) : "—"}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-[var(--text-subtle)]">Due date</p>
+                <p className="mt-1 font-mono text-xs tabular-nums">
+                  {selectedTask.due_date ? String(selectedTask.due_date).slice(0, 10) : "—"}
+                </p>
+              </div>
+            </div>
+            <div className="border-t border-[var(--border-default)] pt-4">
+              <p className="mb-2 text-xs font-medium text-[var(--text-subtle)]">Move stage</p>
+              <div className="flex flex-wrap gap-1.5">
+                {(["todo", "in_progress", "in_review", "done"] as const).map((status) => (
+                  <Button
+                    key={status}
+                    size="sm"
+                    variant={selectedTask.status === status ? "primary" : "secondary"}
+                    onClick={() => {
+                      void moveTask(selectedTask.id, status, status, selectedTask.version);
+                      setSelectedTask(null);
+                    }}
+                  >
+                    {status.replace(/_/g, " ")}
+                  </Button>
+                ))}
+              </div>
+            </div>
+            <TaskInspectorExtras taskId={selectedTask.id} />
+            <div className="border-t border-[var(--border-default)] pt-4">
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={deletingTask}
+                onClick={() => void deleteTask(selectedTask.id)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {deletingTask ? "Deleting..." : "Delete task"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </SlideOverDrawer>
+
+      <ConfirmDialog
+        open={archiveConfirm}
+        title={detail.project.archived_at ? "Restore project?" : "Archive project?"}
+        description={
+          detail.project.archived_at
+            ? "Restoring makes tasks and schedules editable again."
+            : "Archived projects become read-only until restored by an authorised manager."
+        }
+        confirmLabel={detail.project.archived_at ? "Restore" : "Archive project"}
+        danger={!detail.project.archived_at}
+        onConfirm={() => void confirmArchiveToggle()}
+        onCancel={() => setArchiveConfirm(false)}
+      />
+
       <Modal open={taskModal} onClose={() => setTaskModal(false)} title="Create task">
         <form onSubmit={createTask} className="space-y-4">
           <div>
-            <label htmlFor="t-title" className="block text-sm font-medium">Title</label>
-            <Input id="t-title" required value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} className="mt-1" />
+            <label htmlFor="t-title" className="block text-xs font-medium">Title</label>
+            <Input id="t-title" required value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} className="mt-1.5" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="t-priority" className="block text-sm font-medium">Priority</label>
-              <Select id="t-priority" value={taskPriority} onChange={(e) => setTaskPriority(e.target.value as typeof taskPriority)} className="mt-1">
+              <label htmlFor="t-priority" className="block text-xs font-medium">Priority</label>
+              <Select id="t-priority" value={taskPriority} onChange={(e) => setTaskPriority(e.target.value as typeof taskPriority)} className="mt-1.5">
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
                 <option value="high">High</option>
@@ -339,17 +494,17 @@ function ProjectWorkspaceContent() {
               </Select>
             </div>
             <div>
-              <label htmlFor="t-start" className="block text-sm font-medium">Start date</label>
-              <Input id="t-start" type="date" value={taskStart} onChange={(e) => setTaskStart(e.target.value)} className="mt-1" />
+              <label htmlFor="t-start" className="block text-xs font-medium">Start date</label>
+              <Input id="t-start" type="date" value={taskStart} onChange={(e) => setTaskStart(e.target.value)} className="mt-1.5" />
             </div>
           </div>
           <div>
-            <label htmlFor="t-due" className="block text-sm font-medium">Due date</label>
-            <Input id="t-due" type="date" value={taskDue} onChange={(e) => setTaskDue(e.target.value)} className="mt-1" />
+            <label htmlFor="t-due" className="block text-xs font-medium">Due date</label>
+            <Input id="t-due" type="date" value={taskDue} onChange={(e) => setTaskDue(e.target.value)} className="mt-1.5" />
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setTaskModal(false)}>Cancel</Button>
-            <Button type="submit">Create task</Button>
+            <Button type="submit" disabled={creatingTask}>{creatingTask ? "Creating..." : "Create task"}</Button>
           </div>
         </form>
       </Modal>

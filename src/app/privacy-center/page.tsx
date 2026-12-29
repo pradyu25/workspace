@@ -1,61 +1,95 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { LegalShell } from "@/components/layout/legal-shell";
 import { Button, Card, Input, Select, Textarea } from "@/components/ui/primitives";
 import { publicEnv } from "@/lib/env";
 
 export default function PrivacyCenterPage() {
   const [analyticsEnabled, setAnalyticsEnabled] = useState(false);
+  const [savingConsent, setSavingConsent] = useState(false);
   const [consentMsg, setConsentMsg] = useState("");
   const [reqEmail, setReqEmail] = useState("");
   const [reqType, setReqType] = useState("access");
   const [reqDetails, setReqDetails] = useState("");
+  const [submittingReq, setSubmittingReq] = useState(false);
   const [reqMsg, setReqMsg] = useState("");
 
+  useEffect(() => {
+    let active = true;
+    fetch("/api/privacy/consents")
+      .then(async (res) => {
+        if (!res.ok) return;
+        const body = await res.json();
+        const latest = (body.data ?? []).find(
+          (row: { purpose: string; granted: boolean }) => row.purpose === "optional_analytics"
+        );
+        if (active && latest) setAnalyticsEnabled(Boolean(latest.granted));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   async function updateConsent(granted: boolean) {
+    if (savingConsent) return;
+    const prev = analyticsEnabled;
     setAnalyticsEnabled(granted);
+    setSavingConsent(true);
     setConsentMsg("");
-    const res = await fetch("/api/privacy/consents", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        purpose: "optional_analytics",
-        policySlug: "privacy-policy",
-        policyVersion: publicEnv.privacyPolicyVersion,
-        granted,
-      }),
-    });
-    const body = await res.json();
-    setConsentMsg(
-      res.ok
-        ? granted
-          ? "Optional analytics consent recorded."
-          : "Optional analytics consent withdrawn."
-        : body.error ?? "Sign in and configure PostgreSQL to persist consent records."
-    );
+    try {
+      const res = await fetch("/api/privacy/consents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          purpose: "optional_analytics",
+          policySlug: "privacy-policy",
+          policyVersion: publicEnv.privacyPolicyVersion,
+          granted,
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        setAnalyticsEnabled(prev);
+        setConsentMsg(body.error ?? "Sign in to update your privacy preference.");
+        return;
+      }
+      setConsentMsg(granted ? "Optional analytics consent recorded." : "Optional analytics consent withdrawn.");
+    } catch {
+      setAnalyticsEnabled(prev);
+      setConsentMsg("Network error while saving preference.");
+    } finally {
+      setSavingConsent(false);
+    }
   }
 
   async function submitPrivacyRequest(event: FormEvent) {
     event.preventDefault();
+    if (submittingReq) return;
+    setSubmittingReq(true);
     setReqMsg("");
-    const res = await fetch("/api/privacy/requests", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        requesterEmail: reqEmail,
-        requestType: reqType,
-        details: reqDetails,
-      }),
-    });
-    const body = await res.json();
-    setReqMsg(
-      res.ok
-        ? `Request submitted (ID: ${body.data.id}). Status: ${body.data.status}.`
-        : body.error ?? "Unable to submit privacy request."
-    );
-    if (res.ok) {
-      setReqDetails("");
+    try {
+      const res = await fetch("/api/privacy/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          requesterEmail: reqEmail,
+          requestType: reqType,
+          details: reqDetails,
+        }),
+      });
+      const body = await res.json();
+      setReqMsg(
+        res.ok
+          ? `Request submitted (ID: ${body.data.id}). Status: ${body.data.status}.`
+          : body.error ?? "Sign in to submit an organisation-linked privacy request."
+      );
+      if (res.ok) setReqDetails("");
+    } catch {
+      setReqMsg("Unable to submit privacy request right now.");
+    } finally {
+      setSubmittingReq(false);
     }
   }
 
@@ -73,10 +107,18 @@ export default function PrivacyCenterPage() {
             Optional analytics is disabled by default. Withdrawing consent immediately stops recording optional events.
           </p>
           <div className="mt-5 flex items-center gap-3">
-            <Button variant={analyticsEnabled ? "secondary" : "primary"} onClick={() => updateConsent(false)}>
+            <Button
+              disabled={savingConsent}
+              variant={analyticsEnabled ? "secondary" : "primary"}
+              onClick={() => void updateConsent(false)}
+            >
               Disable / Withdraw
             </Button>
-            <Button variant={analyticsEnabled ? "primary" : "secondary"} onClick={() => updateConsent(true)}>
+            <Button
+              disabled={savingConsent}
+              variant={analyticsEnabled ? "primary" : "secondary"}
+              onClick={() => void updateConsent(true)}
+            >
               Opt in
             </Button>
           </div>
@@ -106,7 +148,9 @@ export default function PrivacyCenterPage() {
               <label htmlFor="req-details" className="block text-xs font-medium text-[var(--text-main)]">Details</label>
               <Textarea id="req-details" required minLength={10} rows={3} value={reqDetails} onChange={(e) => setReqDetails(e.target.value)} className="mt-1" />
             </div>
-            <Button type="submit">Submit request</Button>
+            <Button type="submit" disabled={submittingReq}>
+              {submittingReq ? "Submitting..." : "Submit request"}
+            </Button>
             {reqMsg && <p role="status" className="text-xs text-[var(--text-muted)]">{reqMsg}</p>}
           </form>
         </Card>

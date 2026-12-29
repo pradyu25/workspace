@@ -1,20 +1,25 @@
+import type { PoolClient } from "pg";
 import { query } from "@/lib/db";
 
-export async function recordAuditEvent(params: {
-  organisationId: string | null;
-  actorId: string | null;
-  action: string;
-  entityType: string;
-  entityId?: string | null;
-  previousState?: unknown;
-  newState?: unknown;
-  outcome?: string;
-  reason?: string | null;
-  correlationId?: string | null;
-  metadata?: Record<string, unknown>;
-}) {
+export async function recordAuditEvent(
+  params: {
+    organisationId: string | null;
+    actorId: string | null;
+    action: string;
+    entityType: string;
+    entityId?: string | null;
+    previousState?: unknown;
+    newState?: unknown;
+    outcome?: string;
+    reason?: string | null;
+    correlationId?: string | null;
+    metadata?: Record<string, unknown>;
+  },
+  txClient?: PoolClient
+) {
+  const runner = txClient ? txClient.query.bind(txClient) : query;
   try {
-    await query(
+    await runner(
       `insert into audit_events (
         organisation_id, actor_id, action, entity_type, entity_id,
         previous_state, new_state, outcome, reason, correlation_id, metadata
@@ -33,7 +38,11 @@ export async function recordAuditEvent(params: {
         JSON.stringify(params.metadata ?? {}),
       ]
     );
-  } catch {
-    // Do not crash primary request if audit write fails on a degraded connection; caller handles security events separately.
+  } catch (error) {
+    console.error(
+      "[audit:write_failed]",
+      params.action,
+      error instanceof Error ? error.message : "Unknown error"
+    );
   }
 }

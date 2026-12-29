@@ -13,6 +13,7 @@ import { buildNotificationDedupKey, shouldDeliverNotification } from "@/lib/doma
 import {
   buildSafeDownloadHeaders,
   buildTenantStoragePath,
+  hashToken,
   isBlockedUploadExtension,
   sanitizeFileName,
   sanitizeRichTextHtml,
@@ -27,6 +28,7 @@ import { sanitizeAnalyticsProperties } from "@/lib/domain/analytics";
 import {
   canAccessPrivateChannel,
   canAccessProject,
+  canAssignRole,
   hasPermission,
 } from "@/lib/auth/permissions";
 import { buildCsv, escapeCsvCell } from "@/lib/utils";
@@ -316,5 +318,36 @@ describe("security, privacy & analytics sanitizers", () => {
     expect(
       sanitizeAnalyticsProperties({ event: "click", password: "secret", message: "private dm", count: 2 })
     ).toEqual({ event: "click", count: 2 });
+  });
+
+  it("enforces role hierarchy and blocks privilege escalation", () => {
+    expect(canAssignRole("department_manager", "owner")).toBe(false);
+    expect(canAssignRole("department_manager", "super_admin")).toBe(false);
+    expect(canAssignRole("department_manager", "department_manager")).toBe(false);
+    expect(canAssignRole("department_manager", "project_manager")).toBe(true);
+    expect(canAssignRole("super_admin", "owner")).toBe(false);
+    expect(canAssignRole("owner", "super_admin")).toBe(true);
+  });
+
+  it("blocks disguised double extensions, trailing dots, and unquoted/entity XSS vectors", () => {
+    expect(isBlockedUploadExtension("report.html.txt")).toBe(true);
+    expect(isBlockedUploadExtension("shell.php. ")).toBe(true);
+    expect(isBlockedUploadExtension("vector.svgz")).toBe(true);
+    expect(isBlockedUploadExtension("macro.xlsm")).toBe(true);
+    expect(isBlockedUploadExtension("brief.docx")).toBe(false);
+
+    const xss = sanitizeRichTextHtml(
+      '<a href=javascript:alert(1)>bad</a><a href="&#106;avascript:alert(2)">ent</a><img/onerror=alert(3)/src=x><a href="https://peerup.in">ok</a>'
+    );
+    expect(xss).not.toContain("javascript:");
+    expect(xss).not.toContain("onerror");
+    expect(xss).not.toContain("<img");
+    expect(xss).toContain('href="https://peerup.in"');
+    expect(xss).toContain('rel="noopener noreferrer nofollow"');
+
+    const h1 = hashToken("tok-123", "secret-a");
+    const h2 = hashToken("tok-123", "secret-b");
+    expect(h1).toHaveLength(64);
+    expect(h1).not.toBe(h2);
   });
 });

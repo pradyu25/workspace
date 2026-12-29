@@ -23,7 +23,7 @@ export default async function LegalDetailPage({ params }: { params: Promise<{ sl
 
   return (
     <LegalShell>
-      <Link href="/legal" className="text-xs font-medium text-[var(--primary)] hover:underline">
+      <Link href="/legal" className="text-xs font-medium text-[var(--primary-ink)] hover:underline">
         ← Back to Legal Hub
       </Link>
       <Card className="mt-4 p-6 sm:p-8">

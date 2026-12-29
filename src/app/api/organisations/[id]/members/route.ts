@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { fail, handleApiError, ok } from "@/lib/api/response";
 import { requireOrgPermission } from "@/lib/auth/session";
-import { query } from "@/lib/db";
-import { BUILT_IN_ROLES } from "@/lib/auth/permissions";
+import { query, withTransaction } from "@/lib/db";
+import { BUILT_IN_ROLES, canAssignRole } from "@/lib/auth/permissions";
 import { recordAuditEvent } from "@/lib/repositories/audit";
 
 const updateMemberSchema = z.object({
@@ -45,22 +45,66 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const session = await requireOrgPermission("members.manage", id);
     const parsed = updateMemberSchema.parse(await request.json());
 
-    const prev = await query(
-      `select role, status from organisation_members where organisation_id = $1 and user_id = $2`,
-      [session.organisationId, parsed.userId]
-    );
-    if (!prev.rows[0]) return fail("Member not found", 404);
+    if (parsed.role && !canAssignRole(session.role, parsed.role)) {
+      return fail("You cannot assign a role equal to or higher than your own.", 403);
+    }
 
-    const updated = await query(
-      `update organisation_members set
-         role = coalesce($3, role),
-         status = coalesce($4, status),
-         weekly_capacity_hours = coalesce($5, weekly_capacity_hours),
-         deactivated_at = case when $4 = 'deactivated' then now() else null end
-       where organisation_id = $1 and user_id = $2
-       returning user_id, role, status, weekly_capacity_hours`,
-      [session.organisationId, parsed.userId, parsed.role ?? null, parsed.status ?? null, parsed.weeklyCapacityHours ?? null]
-    );
+    const result = await withTransaction(async (client) => {
+      const prevRes = await client.query<{ role: string; status: string }>(
+        `select role, status from organisation_members
+         where organisation_id = $1 and user_id = $2 for update`,
+        [session.organisationId, parsed.userId]
+      );
+      const prev = prevRes.rows[0];
+      if (!prev) return { error: "Member not found", status: 404 as const };
+
+      if (prev.role === "owner" && session.role !== "owner") {
+        return { error: "Only an organisation owner can modify another owner.", status: 403 as const };
+      }
+
+      if (
+        prev.role === "owner" &&
+        prev.status === "active" &&
+        ((parsed.role && parsed.role !== "owner") || (parsed.status && parsed.status !== "active"))
+      ) {
+        const ownersRes = await client.query<{ count: string }>(
+          `select count(*)::text as count from organisation_members
+           where organisation_id = $1 and role = 'owner' and status = 'active'`,
+          [session.organisationId]
+        );
+        if (Number(ownersRes.rows[0]?.count ?? 0) <= 1) {
+          return {
+            error: "Cannot demote or deactivate the last active organisation owner.",
+            status: 409 as const,
+          };
+        }
+      }
+
+      const updated = await client.query(
+        `update organisation_members set
+           role = coalesce($3, role),
+           status = coalesce($4, status),
+           weekly_capacity_hours = coalesce($5, weekly_capacity_hours),
+           deactivated_at = case
+             when $4 is null then deactivated_at
+             when $4 = 'deactivated' then now()
+             else null
+           end
+         where organisation_id = $1 and user_id = $2
+         returning user_id, role, status, weekly_capacity_hours, deactivated_at`,
+        [
+          session.organisationId,
+          parsed.userId,
+          parsed.role ?? null,
+          parsed.status ?? null,
+          parsed.weeklyCapacityHours ?? null,
+        ]
+      );
+
+      return { prev, updated: updated.rows[0] };
+    });
+
+    if ("error" in result) return fail(result.error ?? "Member update failed", result.status);
 
     await recordAuditEvent({
       organisationId: session.organisationId,
@@ -68,11 +112,12 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       action: parsed.status === "deactivated" ? "member.deactivated" : "member.updated",
       entityType: "organisation_member",
       entityId: parsed.userId,
-      previousState: prev.rows[0],
-      newState: updated.rows[0],
+      correlationId: request.headers.get("x-request-id"),
+      previousState: result.prev,
+      newState: result.updated,
     });
 
-    return ok(updated.rows[0]);
+    return ok(result.updated);
   } catch (error) {
     return handleApiError(error);
   }

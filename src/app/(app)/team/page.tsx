@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ClipboardPlus, MailPlus, Plus, Trash2, UserCog, Users } from "lucide-react";
+import { Ban, Check, ClipboardPlus, Copy, MailPlus, Plus, Trash2, UserCog, Users } from "lucide-react";
 import {
   Badge,
   Button,
@@ -119,6 +119,15 @@ export default function TeamPage() {
   const [email, setEmail] = useState("");
   const [roleKey, setRoleKey] = useState("team_member");
   const [generatedUrl, setGeneratedUrl] = useState("");
+  const [copiedInvite, setCopiedInvite] = useState(false);
+  const [revokingInviteId, setRevokingInviteId] = useState<string | null>(null);
+
+  // Edit Member modal
+  const [editingMember, setEditingMember] = useState<MemberRow | null>(null);
+  const [memberRole, setMemberRole] = useState("team_member");
+  const [memberStatus, setMemberStatus] = useState<"active" | "suspended" | "deactivated">("active");
+  const [memberCapacity, setMemberCapacity] = useState("40");
+  const [savingMember, setSavingMember] = useState(false);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -385,9 +394,83 @@ export default function TeamPage() {
     const body = await res.json();
     if (!res.ok) return notify("Invitation failed", body.error, "error");
     setGeneratedUrl(body.data.inviteUrl);
+    setCopiedInvite(false);
     notify("Single-use invite link generated", email, "success");
     setEmail("");
     void loadAll();
+  }
+
+  async function copyInviteUrl() {
+    if (!generatedUrl) return;
+    try {
+      await navigator.clipboard.writeText(generatedUrl);
+      setCopiedInvite(true);
+      notify("Invite link copied", "Share it with your colleague before it expires.", "success");
+      setTimeout(() => setCopiedInvite(false), 2000);
+    } catch {
+      notify("Copy failed", "Select the link manually and press Ctrl/Cmd+C.", "error");
+    }
+  }
+
+  async function revokeInvite(inv: InviteRow) {
+    if (revokingInviteId) return;
+    setRevokingInviteId(inv.id);
+    try {
+      const res = await fetch(`/api/invitations?id=${encodeURIComponent(inv.id)}`, {
+        method: "DELETE",
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        notify("Could not revoke invitation", body.error ?? "Permission denied", "error");
+        return;
+      }
+      notify("Invitation revoked", inv.email, "success");
+      void loadAll();
+    } finally {
+      setRevokingInviteId(null);
+    }
+  }
+
+  function openEditMember(m: MemberRow) {
+    setEditingMember(m);
+    setMemberRole(m.role);
+    setMemberStatus(
+      m.status === "suspended" || m.status === "deactivated" ? m.status : "active"
+    );
+    setMemberCapacity(String(m.weekly_capacity_hours ?? 40));
+  }
+
+  async function saveMember(e: FormEvent) {
+    e.preventDefault();
+    if (!orgId || !editingMember || savingMember) return;
+    const cap = Number(memberCapacity);
+    if (!Number.isFinite(cap) || cap < 0 || cap > 80) {
+      notify("Invalid capacity", "Weekly capacity must be between 0 and 80 hours.", "error");
+      return;
+    }
+    setSavingMember(true);
+    try {
+      const res = await fetch(`/api/organisations/${orgId}/members`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: editingMember.user_id,
+          role: memberRole,
+          status: memberStatus,
+          weeklyCapacityHours: cap,
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        notify("Member update failed", body.error ?? "Permission denied", "error");
+        return;
+      }
+      notify("Member updated", editingMember.display_name || editingMember.email || "Member", "success");
+      setEditingMember(null);
+      void loadAll();
+    } finally {
+      setSavingMember(false);
+    }
   }
 
   const activeMembers = members.filter((m) => m.status === "active");
@@ -441,7 +524,7 @@ export default function TeamPage() {
             onClick={() => setTab(key)}
             className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
               tab === key
-                ? "bg-[var(--primary-soft)] text-[var(--primary)]"
+                ? "bg-[var(--primary-soft)] text-[var(--primary-ink)]"
                 : "text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
             }`}
           >
@@ -523,7 +606,7 @@ export default function TeamPage() {
                   </Button>
                   <Link
                     href={`/my-work?teamId=${team.id}`}
-                    className="ml-auto text-xs font-medium text-[var(--primary)] hover:underline"
+                    className="ml-auto text-xs font-medium text-[var(--primary-ink)] hover:underline"
                   >
                     View tasks
                   </Link>
@@ -557,6 +640,7 @@ export default function TeamPage() {
                   <th className="px-4 py-3">Teams</th>
                   <th className="px-4 py-3">Capacity</th>
                   <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -599,6 +683,17 @@ export default function TeamPage() {
                           {m.status}
                         </Badge>
                       </td>
+                      <td className="px-4 py-3 text-right">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => openEditMember(m)}
+                          aria-label={`Edit ${m.display_name || m.email || "member"}`}
+                        >
+                          <UserCog className="h-3.5 w-3.5" />
+                          Edit
+                        </Button>
+                      </td>
                     </tr>
                   );
                 })}
@@ -622,6 +717,7 @@ export default function TeamPage() {
                   <th className="px-4 py-3">Role</th>
                   <th className="px-4 py-3">Expires</th>
                   <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -655,6 +751,22 @@ export default function TeamPage() {
                         >
                           {status}
                         </Badge>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {status === "Pending" ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={revokingInviteId === inv.id}
+                            onClick={() => void revokeInvite(inv)}
+                            className="text-[var(--danger)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                          >
+                            <Ban className="h-3.5 w-3.5" />
+                            {revokingInviteId === inv.id ? "Revoking..." : "Revoke"}
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-[var(--text-subtle)]">—</span>
+                        )}
                       </td>
                     </tr>
                   );
@@ -983,15 +1095,43 @@ export default function TeamPage() {
       />
 
       {/* Invite Modal */}
-      <Modal open={inviteOpen} onClose={() => setInviteOpen(false)} title="Invite member">
+      <Modal
+        open={inviteOpen}
+        onClose={() => {
+          setInviteOpen(false);
+          setGeneratedUrl("");
+          setCopiedInvite(false);
+        }}
+        title="Invite member"
+      >
         {generatedUrl ? (
           <div className="space-y-3">
             <p className="text-sm text-[var(--text-muted)]">
               Share this single-use expiring link with the invited user:
             </p>
-            <Input readOnly value={generatedUrl} onFocus={(e) => e.currentTarget.select()} />
+            <div className="flex items-center gap-2">
+              <Input readOnly value={generatedUrl} onFocus={(e) => e.currentTarget.select()} />
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => void copyInviteUrl()}
+                className="shrink-0"
+              >
+                {copiedInvite ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedInvite ? "Copied" : "Copy link"}
+              </Button>
+            </div>
             <div className="flex justify-end">
-              <Button onClick={() => setInviteOpen(false)}>Done</Button>
+              <Button
+                onClick={() => {
+                  setInviteOpen(false);
+                  setGeneratedUrl("");
+                  setCopiedInvite(false);
+                }}
+              >
+                Done
+              </Button>
             </div>
           </div>
         ) : (
@@ -1027,13 +1167,90 @@ export default function TeamPage() {
               </Select>
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setInviteOpen(false)}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setInviteOpen(false);
+                  setGeneratedUrl("");
+                  setCopiedInvite(false);
+                }}
+              >
                 Cancel
               </Button>
               <Button type="submit">Generate invite link</Button>
             </div>
           </form>
         )}
+      </Modal>
+
+      {/* Edit Member Modal */}
+      <Modal
+        open={Boolean(editingMember)}
+        onClose={() => setEditingMember(null)}
+        title={`Edit ${editingMember?.display_name || editingMember?.email || "member"}`}
+        description="Update organisation role, membership status, and weekly capacity hours."
+      >
+        <form onSubmit={saveMember} className="space-y-4">
+          <div>
+            <label htmlFor="member-role" className="block text-sm font-medium">
+              Role
+            </label>
+            <Select
+              id="member-role"
+              value={memberRole}
+              onChange={(e) => setMemberRole(e.target.value)}
+              className="mt-1"
+            >
+              {BUILT_IN_ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABELS[r]}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="member-status" className="block text-sm font-medium">
+                Status
+              </label>
+              <Select
+                id="member-status"
+                value={memberStatus}
+                onChange={(e) =>
+                  setMemberStatus(e.target.value as "active" | "suspended" | "deactivated")
+                }
+                className="mt-1"
+              >
+                <option value="active">Active</option>
+                <option value="suspended">Suspended</option>
+                <option value="deactivated">Deactivated</option>
+              </Select>
+            </div>
+            <div>
+              <label htmlFor="member-capacity" className="block text-sm font-medium">
+                Weekly capacity (hours)
+              </label>
+              <Input
+                id="member-capacity"
+                type="number"
+                min={0}
+                max={80}
+                step={0.5}
+                value={memberCapacity}
+                onChange={(e) => setMemberCapacity(e.target.value)}
+                className="mt-1"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setEditingMember(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={savingMember}>
+              {savingMember ? "Saving..." : "Save changes"}
+            </Button>
+          </div>
+        </form>
       </Modal>
     </div>
   );

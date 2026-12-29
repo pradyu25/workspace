@@ -14,10 +14,12 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Peerup Collective — Enterprise Project Management & Collaboration",
+  title: "Peerup Collective — Precision Project Workspace",
   description:
-    "Independent, multi-tenant enterprise project management, Kanban, timeline, real-time messaging, document collaboration, and governance workspace.",
+    "Multi-tenant enterprise project management, Kanban, timeline, messaging, document collaboration, and governance workspace.",
 };
+
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('peerup-theme')||'dark';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d){document.documentElement.classList.add('dark');document.documentElement.setAttribute('data-theme','obsidian');}else{document.documentElement.classList.remove('dark');document.documentElement.setAttribute('data-theme','graphite');}}catch(e){document.documentElement.classList.add('dark');}})();`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -26,7 +28,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-full flex flex-col bg-[var(--bg-app)] text-[var(--text-main)]">
         <a href="#main-content" className="skip-link">
           Skip to main content
         </a>

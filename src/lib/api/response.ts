@@ -46,15 +46,47 @@ export function handleApiError(error: unknown) {
       return fail(error instanceof Error ? error.message : "Database rule violation", 400);
     }
   }
-  const message = error instanceof Error ? error.message : "Unexpected server error";
-  return fail(message, 500);
+  const digest =
+    error && typeof error === "object" && "digest" in error
+      ? String((error as { digest: unknown }).digest)
+      : "";
+  const message = error instanceof Error ? error.message : "Unknown error";
+  const isPrerenderBailout =
+    digest === "DYNAMIC_SERVER_USAGE" ||
+    digest === "NEXT_PRERENDER_INTERRUPTED" ||
+    message.includes("couldn't be rendered statically") ||
+    message.includes("During prerendering");
+  if (!isPrerenderBailout) {
+    console.error("[api:error]", message);
+  }
+  return fail("Unexpected server error", 500);
 }
 
-// Lightweight per-instance sliding-window rate limiter (supplement with edge/Redis WAF in scaled deployments).
+// Lightweight per-instance sliding-window rate limiter with bounded eviction.
+// Supplement with Redis/Upstash or edge WAF rules in scaled deployments.
+const MAX_RATE_LIMIT_BUCKETS = 10_000;
 const buckets = new Map<string, { count: number; resetAt: number }>();
+
+function pruneBuckets(now: number) {
+  if (buckets.size < MAX_RATE_LIMIT_BUCKETS) return;
+  for (const [k, v] of buckets) {
+    if (v.resetAt <= now) buckets.delete(k);
+  }
+  if (buckets.size >= MAX_RATE_LIMIT_BUCKETS) {
+    const oldestKey = buckets.keys().next().value;
+    if (oldestKey) buckets.delete(oldestKey);
+  }
+}
+
+export function getClientIp(request: Request): string {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0].trim().slice(0, 64);
+  return request.headers.get("x-real-ip")?.trim().slice(0, 64) ?? "unknown";
+}
 
 export function checkRateLimit(key: string, maxRequests = 60, windowMs = 60_000): boolean {
   const now = Date.now();
+  pruneBuckets(now);
   const existing = buckets.get(key);
   if (!existing || existing.resetAt <= now) {
     buckets.set(key, { count: 1, resetAt: now + windowMs });

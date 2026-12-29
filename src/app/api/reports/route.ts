@@ -6,18 +6,41 @@ import { evaluateDeadline } from "@/lib/domain/deadlines";
 export async function GET(request: Request) {
   try {
     const session = await requireOrgPermission("reports.read", resolveOrgIdFromRequest(request));
+    const isPrivileged = session.role === "owner" || session.role === "super_admin";
+    const canViewAudit =
+      isPrivileged ||
+      session.role === "executive" ||
+      session.customPermissions.includes("security.logs");
+
     const [projectsRes, tasksRes, approvalsRes, orgRes, auditRes] = await Promise.all([
       query(
         `select id, name, status, due_date, original_due_date, completed_at, progress_percent
-         from projects where organization_id = $1 and archived_at is null`,
-        [session.organisationId]
+         from projects p
+         where p.organization_id = $1 and p.archived_at is null
+           and (
+             $3::boolean
+             or p.owner_id = $2 or p.manager_id = $2
+             or exists (select 1 from project_members pm where pm.project_id = p.id and pm.user_id = $2)
+             or (p.visibility = 'organisation' and $4 <> 'external_guest')
+           )`,
+        [session.organisationId, session.userId, isPrivileged, session.role]
       ),
       query(
         `select t.id, t.status, t.due_date, t.completed_at, t.estimated_hours, t.actual_hours, t.blocked_reason
          from tasks t left join projects p on p.id = t.project_id
          where coalesce(t.organisation_id, p.organization_id) = $1
-           and (p.id is null or p.archived_at is null)`,
-        [session.organisationId]
+           and (
+             p.id is null
+             or (
+               p.archived_at is null and (
+                 $3::boolean
+                 or p.owner_id = $2 or p.manager_id = $2
+                 or exists (select 1 from project_members pm where pm.project_id = p.id and pm.user_id = $2)
+                 or (p.visibility = 'organisation' and $4 <> 'external_guest')
+               )
+             )
+           )`,
+        [session.organisationId, session.userId, isPrivileged, session.role]
       ),
       query(
         `select status, count(*)::int as count from approval_requests
@@ -28,11 +51,13 @@ export async function GET(request: Request) {
         `select storage_quota_bytes, storage_used_bytes, member_quota from organisations where id = $1`,
         [session.organisationId]
       ),
-      query(
-        `select id, action, entity_type, outcome, created_at from audit_events
-         where organisation_id = $1 order by created_at desc limit 10`,
-        [session.organisationId]
-      ),
+      canViewAudit
+        ? query(
+            `select id, action, entity_type, outcome, created_at from audit_events
+             where organisation_id = $1 order by created_at desc limit 10`,
+            [session.organisationId]
+          )
+        : Promise.resolve({ rows: [] }),
     ]);
 
     const scheduleBreakdown: Record<string, number> = {

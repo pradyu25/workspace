@@ -27,12 +27,13 @@ export async function GET() {
       timestamp: new Date().toISOString(),
     });
   } catch (error) {
+    console.error("[health:db_error]", error instanceof Error ? error.message : "Database connection failed");
     return NextResponse.json(
       {
         status: "error",
         database: "unavailable",
         auth: authConfigured ? "configured" : "not_configured",
-        message: error instanceof Error ? error.message : "Database connection failed",
+        message: "Database connection unavailable",
       },
       { status: 503 }
     );

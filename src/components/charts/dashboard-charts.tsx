@@ -4,6 +4,7 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
+  Cell,
   XAxis,
   YAxis,
   Tooltip,
@@ -13,6 +14,15 @@ import {
 export interface ScheduleChartDatum {
   label: string;
   count: number;
+}
+
+function barFillForLabel(label: string): string {
+  const key = label.toLowerCase();
+  if (key.includes("overdue") || key.includes("blocked")) return "var(--danger)";
+  if (key.includes("risk") || key.includes("today") || key.includes("late")) return "var(--warning)";
+  if (key.includes("track") || key.includes("on time")) return "var(--success)";
+  if (key.includes("upcoming")) return "var(--primary)";
+  return "var(--chart-secondary)";
 }
 
 export function ScheduleHealthChart({ data }: { data: ScheduleChartDatum[] }) {
@@ -30,19 +40,37 @@ export function ScheduleHealthChart({ data }: { data: ScheduleChartDatum[] }) {
     <div>
       <div className="h-56 w-full" aria-label="Bar chart showing project counts by schedule health">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--border-default)" />
-            <XAxis dataKey="label" tick={{ fill: "var(--text-subtle)", fontSize: 11 }} />
-            <YAxis allowDecimals={false} tick={{ fill: "var(--text-subtle)", fontSize: 11 }} />
-            <Tooltip
-              contentStyle={{
-                background: "var(--bg-surface)",
-                border: "1px solid var(--border-default)",
-                borderRadius: 8,
-                fontSize: 12,
-              }}
+          <BarChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border-default)" />
+            <XAxis
+              dataKey="label"
+              axisLine={false}
+              tickLine={false}
+              tick={{ fill: "var(--text-subtle)", fontSize: 11 }}
             />
-            <Bar dataKey="count" fill="#3455DB" radius={[6, 6, 0, 0]} />
+            <YAxis
+              allowDecimals={false}
+              axisLine={false}
+              tickLine={false}
+              tick={{ fill: "var(--text-subtle)", fontSize: 11 }}
+            />
+            <Tooltip
+              cursor={{ fill: "var(--bg-subtle)", opacity: 0.45 }}
+              contentStyle={{
+                background: "var(--bg-elevated)",
+                border: "1px solid var(--border-chrome)",
+                borderRadius: 10,
+                fontSize: 12,
+                color: "var(--text-main)",
+              }}
+              labelStyle={{ color: "var(--text-main)", fontWeight: 600 }}
+              itemStyle={{ color: "var(--text-muted)" }}
+            />
+            <Bar dataKey="count" radius={[6, 6, 0, 0]} maxBarSize={44}>
+              {data.map((entry) => (
+                <Cell key={entry.label} fill={barFillForLabel(entry.label)} />
+              ))}
+            </Bar>
           </BarChart>
         </ResponsiveContainer>
       </div>

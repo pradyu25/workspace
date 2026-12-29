@@ -1,7 +1,9 @@
 import { fail, handleApiError, ok } from "@/lib/api/response";
 import { taskUpdateSchema } from "@/lib/api/schemas";
-import { requireOrgPermission, resolveOrgIdFromRequest } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { isProjectAccessible, requireOrgPermission, resolveOrgIdFromRequest } from "@/lib/auth/session";
 import { query, withTransaction } from "@/lib/db";
+import { recordAuditEvent } from "@/lib/repositories/audit";
 
 function normalizeDueDate(value: string | null | undefined): string | null | undefined {
   if (value === undefined) return undefined;
@@ -18,13 +20,35 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const session = await requireOrgPermission("tasks.edit", resolveOrgIdFromRequest(request));
     const parsed = taskUpdateSchema.parse(await request.json());
 
+    if (
+      parsed.assigneeIds !== undefined &&
+      !hasPermission(
+        {
+          userId: session.userId,
+          organisationId: session.organisationId,
+          memberStatus: session.memberStatus,
+          role: session.role,
+          customPermissions: session.customPermissions,
+        },
+        "tasks.assign"
+      )
+    ) {
+      return fail("Missing required permission: tasks.assign", 403);
+    }
+
     if (parsed.projectId) {
+      const okProject = await isProjectAccessible({
+        organisationId: session.organisationId,
+        projectId: parsed.projectId,
+        userId: session.userId,
+        role: session.role,
+      });
+      if (!okProject) return fail("Project not found in active organisation", 404);
       const projectRes = await query(
         `select id, archived_at from projects where id = $1 and organization_id = $2`,
         [parsed.projectId, session.organisationId]
       );
-      if (!projectRes.rows[0]) return fail("Project not found in active organisation", 404);
-      if (projectRes.rows[0].archived_at) return fail("Cannot assign task to an archived project", 409);
+      if (projectRes.rows[0]?.archived_at) return fail("Cannot assign task to an archived project", 409);
     }
 
     if (parsed.teamId) {
@@ -50,6 +74,17 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       if (!existing) return { error: "Task not found", status: 404 as const };
       if (existing.project_archived_at) {
         return { error: "Archived project tasks are read-only", status: 409 as const };
+      }
+
+      if (
+        parsed.status === "done" &&
+        existing.requires_approval &&
+        !existing.approved_at
+      ) {
+        return {
+          error: "Approval is required before completing this task",
+          status: 409 as const,
+        };
       }
 
       if (parsed.version !== undefined && parsed.version !== existing.version) {
@@ -118,17 +153,13 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         await client.query(`delete from task_assignments where task_id = $1`, [id]);
         const uniqueAssignees = Array.from(new Set(parsed.assigneeIds));
         if (uniqueAssignees.length > 0) {
-          const validUsers = await client.query<{ user_id: string }>(
-            `select user_id from organisation_members
-             where organisation_id = $1 and status = 'active' and user_id = any($2::uuid[])`,
-            [session.organisationId, uniqueAssignees]
+          await client.query(
+            `insert into task_assignments (task_id, user_id)
+             select $1, om.user_id from organisation_members om
+             where om.organisation_id = $2 and om.status = 'active' and om.user_id = any($3::uuid[])
+             on conflict do nothing`,
+            [id, session.organisationId, uniqueAssignees]
           );
-          for (const row of validUsers.rows) {
-            await client.query(
-              `insert into task_assignments (task_id, user_id) values ($1, $2) on conflict do nothing`,
-              [id, row.user_id]
-            );
-          }
         }
       }
 
@@ -152,6 +183,15 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     });
 
     if ("error" in result) return fail(result.error ?? "Task update failed", result.status);
+    await recordAuditEvent({
+      organisationId: session.organisationId,
+      actorId: session.userId,
+      action: "task.updated",
+      entityType: "task",
+      entityId: id,
+      correlationId: request.headers.get("x-request-id"),
+      newState: { status: result.task.status, stageKey: result.task.stage_key },
+    });
     return ok(result.task);
   } catch (error) {
     return handleApiError(error);
@@ -171,10 +211,19 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
              select 1 from projects p where p.id = t.project_id and p.organization_id = $2
            )
          )
-       returning t.id`,
+       returning t.id, t.title`,
       [id, session.organisationId]
     );
     if (!res.rows[0]) return fail("Task not found", 404);
+    await recordAuditEvent({
+      organisationId: session.organisationId,
+      actorId: session.userId,
+      action: "task.deleted",
+      entityType: "task",
+      entityId: id,
+      correlationId: request.headers.get("x-request-id"),
+      previousState: { title: res.rows[0].title },
+    });
     return ok({ deleted: true, id });
   } catch (error) {
     return handleApiError(error);

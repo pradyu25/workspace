@@ -1,8 +1,9 @@
-import { handleApiError, ok } from "@/lib/api/response";
+import { fail, handleApiError, ok } from "@/lib/api/response";
 import { customRoleSchema } from "@/lib/api/schemas";
 import { requireOrgPermission } from "@/lib/auth/session";
 import { query, withTransaction } from "@/lib/db";
-import { BUILT_IN_ROLES, ROLE_LABELS, ROLE_PERMISSIONS } from "@/lib/auth/permissions";
+import { BUILT_IN_ROLES, getEffectivePermissions, ROLE_LABELS, ROLE_PERMISSIONS } from "@/lib/auth/permissions";
+import { recordAuditEvent } from "@/lib/repositories/audit";
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   try {
@@ -36,6 +37,19 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const session = await requireOrgPermission("roles.manage", id);
     const parsed = customRoleSchema.parse(await request.json());
 
+    const actorPerms = getEffectivePermissions({
+      userId: session.userId,
+      organisationId: session.organisationId,
+      memberStatus: session.memberStatus,
+      role: session.role,
+      customPermissions: session.customPermissions,
+    });
+    const disallowed = parsed.permissions.filter((p) => !actorPerms.has(p));
+    if (disallowed.length > 0 && session.role !== "owner") {
+      return fail(`Cannot grant permissions you do not hold: ${disallowed.join(", ")}`, 403);
+    }
+
+    const uniquePerms = Array.from(new Set(parsed.permissions));
     const created = await withTransaction(async (client) => {
       const roleRes = await client.query(
         `insert into roles (organisation_id, key, name, description, is_system)
@@ -43,13 +57,26 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         [session.organisationId, parsed.key, parsed.name, parsed.description ?? null]
       );
       const role = roleRes.rows[0];
-      for (const perm of parsed.permissions) {
+      if (uniquePerms.length > 0) {
         await client.query(
-          `insert into role_permissions (role_id, permission_key) values ($1,$2) on conflict do nothing`,
-          [role.id, perm]
+          `insert into role_permissions (role_id, permission_key)
+           select $1, unnest($2::text[]) on conflict do nothing`,
+          [role.id, uniquePerms]
         );
       }
-      return { ...role, permissions: parsed.permissions };
+      await recordAuditEvent(
+        {
+          organisationId: session.organisationId,
+          actorId: session.userId,
+          action: "role.created",
+          entityType: "role",
+          entityId: role.id,
+          correlationId: request.headers.get("x-request-id"),
+          newState: { key: role.key, name: role.name, permissions: uniquePerms },
+        },
+        client
+      );
+      return { ...role, permissions: uniquePerms };
     });
     return ok(created, 201);
   } catch (error) {

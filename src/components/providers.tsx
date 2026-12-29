@@ -10,20 +10,22 @@ import {
   type ReactNode,
 } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MotionConfig } from "motion/react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { CheckCircle2, AlertTriangle, X, Info } from "lucide-react";
 
-type ThemeMode = "light" | "dark" | "system";
+export type ThemeMode = "light" | "dark" | "system";
 
 interface ThemeContextValue {
   theme: ThemeMode;
   resolvedTheme: "light" | "dark";
+  paletteName: "Obsidian Crimson" | "Graphite Sunshine";
   setTheme: (mode: ThemeMode) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
-  theme: "system",
-  resolvedTheme: "light",
+  theme: "dark",
+  resolvedTheme: "dark",
+  paletteName: "Obsidian Crimson",
   setTheme: () => {},
 });
 
@@ -62,14 +64,14 @@ export function Providers({ children }: { children: ReactNode }) {
       })
   );
 
-  const [theme, setThemeState] = useState<ThemeMode>("light");
-  const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
+  const [theme, setThemeState] = useState<ThemeMode>("dark");
+  const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("dark");
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("peerup-theme") as ThemeMode | null;
-    const mode = saved === "light" || saved === "dark" || saved === "system" ? saved : "light";
-    if (mode !== "light") {
+    const mode: ThemeMode = saved === "light" || saved === "dark" || saved === "system" ? saved : "dark";
+    if (mode !== "dark") {
       const id = window.requestAnimationFrame(() => setThemeState(mode));
       return () => window.cancelAnimationFrame(id);
     }
@@ -82,6 +84,7 @@ export function Providers({ children }: { children: ReactNode }) {
     const apply = () => {
       const dark = theme === "dark" || (theme === "system" && media.matches);
       root.classList.toggle("dark", dark);
+      root.setAttribute("data-theme", dark ? "obsidian" : "graphite");
       setResolvedTheme(dark ? "dark" : "light");
     };
 
@@ -110,8 +113,13 @@ export function Providers({ children }: { children: ReactNode }) {
     []
   );
 
-  const themeValue = useMemo(
-    () => ({ theme, resolvedTheme, setTheme }),
+  const themeValue = useMemo<ThemeContextValue>(
+    () => ({
+      theme,
+      resolvedTheme,
+      paletteName: resolvedTheme === "dark" ? "Obsidian Crimson" : "Graphite Sunshine",
+      setTheme,
+    }),
     [theme, resolvedTheme, setTheme]
   );
 
@@ -126,35 +134,41 @@ export function Providers({ children }: { children: ReactNode }) {
               aria-atomic="true"
               className="pointer-events-none fixed bottom-4 right-4 z-[90] flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0"
             >
-              {toasts.map((toast) => (
-                <div
-                  key={toast.id}
-                  role="status"
-                  className="pointer-events-auto flex items-start gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-lg)]"
-                >
-                  {toast.tone === "success" ? (
-                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--success)]" />
-                  ) : toast.tone === "error" ? (
-                    <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--danger)]" />
-                  ) : (
-                    <Info className="mt-0.5 h-5 w-5 shrink-0 text-[var(--primary)]" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-[var(--text-main)]">{toast.title}</p>
-                    {toast.description && (
-                      <p className="mt-0.5 text-xs text-[var(--text-muted)]">{toast.description}</p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    aria-label="Dismiss notification"
-                    onClick={() => setToasts((prev) => prev.filter((t) => t.id !== toast.id))}
-                    className="rounded-md p-1 text-[var(--text-subtle)] hover:bg-[var(--bg-subtle)]"
+              <AnimatePresence initial={false}>
+                {toasts.map((toast) => (
+                  <motion.div
+                    key={toast.id}
+                    role="status"
+                    initial={{ opacity: 0, y: 12, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 8, scale: 0.97 }}
+                    transition={{ duration: 0.16, ease: "easeOut" }}
+                    className="pointer-events-auto flex items-start gap-3 rounded-xl border border-[var(--border-chrome)] bg-[var(--bg-elevated)] p-3.5 shadow-[var(--shadow-lg)] backdrop-blur-md"
                   >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              ))}
+                    {toast.tone === "success" ? (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--success)]" />
+                    ) : toast.tone === "error" ? (
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--danger)]" />
+                    ) : (
+                      <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary-ink)]" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-[var(--text-main)]">{toast.title}</p>
+                      {toast.description && (
+                        <p className="mt-0.5 text-xs text-[var(--text-muted)]">{toast.description}</p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Dismiss notification"
+                      onClick={() => setToasts((prev) => prev.filter((t) => t.id !== toast.id))}
+                      className="rounded-md p-1 text-[var(--text-subtle)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)]"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
             </div>
           </ToastContext.Provider>
         </ThemeContext.Provider>

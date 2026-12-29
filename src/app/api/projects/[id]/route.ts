@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { fail, handleApiError, ok } from "@/lib/api/response";
 import { projectSchema } from "@/lib/api/schemas";
-import { requireOrgPermission, resolveOrgIdFromRequest } from "@/lib/auth/session";
-import { query } from "@/lib/db";
+import { hasPermission } from "@/lib/auth/permissions";
+import { isProjectAccessible, requireOrgPermission, resolveOrgIdFromRequest } from "@/lib/auth/session";
+import { query, withTransaction } from "@/lib/db";
 import { calculateProjectProgress } from "@/lib/domain/progress";
 import { evaluateDeadline } from "@/lib/domain/deadlines";
 import { recordAuditEvent } from "@/lib/repositories/audit";
@@ -16,6 +17,14 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   try {
     const { id } = await context.params;
     const session = await requireOrgPermission("projects.read", resolveOrgIdFromRequest(request));
+
+    const accessible = await isProjectAccessible({
+      organisationId: session.organisationId,
+      projectId: id,
+      userId: session.userId,
+      role: session.role,
+    });
+    if (!accessible) return fail("Project not found", 404);
 
     const projectRes = await query(
       `select * from projects where id = $1 and organization_id = $2`,
@@ -98,59 +107,100 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const session = await requireOrgPermission("projects.edit", resolveOrgIdFromRequest(request));
     const parsed = patchSchema.parse(await request.json());
 
-    const existingRes = await query(
-      `select * from projects where id = $1 and organization_id = $2`,
-      [id, session.organisationId]
-    );
-    const existing = existingRes.rows[0];
-    if (!existing) return fail("Project not found", 404);
-
-    if (existing.archived_at && parsed.archived !== false) {
-      return fail("Archived projects are read-only until restored", 409);
+    if (
+      parsed.archived !== undefined &&
+      !hasPermission(
+        {
+          userId: session.userId,
+          organisationId: session.organisationId,
+          memberStatus: session.memberStatus,
+          role: session.role,
+          customPermissions: session.customPermissions,
+        },
+        "projects.archive"
+      )
+    ) {
+      return fail("Missing required permission: projects.archive", 403);
     }
 
-    if (parsed.dueDate && existing.due_date && parsed.dueDate !== String(existing.due_date).slice(0, 10)) {
-      if (!parsed.deadlineRevisionReason) {
-        return fail("A reason is required when revising a project deadline", 400);
-      }
-      await query(
-        `insert into project_deadline_revisions (organisation_id, project_id, previous_date, new_date, reason, changed_by)
-         values ($1, $2, $3, $4, $5, $6)`,
-        [session.organisationId, id, existing.due_date, parsed.dueDate, parsed.deadlineRevisionReason, session.userId]
+    const accessible = await isProjectAccessible({
+      organisationId: session.organisationId,
+      projectId: id,
+      userId: session.userId,
+      role: session.role,
+    });
+    if (!accessible) return fail("Project not found", 404);
+
+    const txResult = await withTransaction(async (client) => {
+      const existingRes = await client.query(
+        `select * from projects where id = $1 and organization_id = $2 for update`,
+        [id, session.organisationId]
       );
-    }
+      const existing = existingRes.rows[0];
+      if (!existing) return { error: "Project not found", status: 404 as const };
 
-    const updatedRes = await query(
-      `update projects set
-         name = coalesce($3, name),
-         description = coalesce($4, description),
-         status = coalesce($5, status),
-         priority = coalesce($6, priority),
-         start_date = coalesce($7, start_date),
-         due_date = coalesce($8, due_date),
-         progress_method = coalesce($9, progress_method),
-         archived_at = case
-           when $10::boolean is true then now()
-           when $10::boolean is false then null
-           else archived_at
-         end,
-         completed_at = case when $5 = 'completed' and completed_at is null then now() else completed_at end,
-         version = version + 1
-       where id = $1 and organization_id = $2
-       returning *`,
-      [
-        id,
-        session.organisationId,
-        parsed.name ?? null,
-        parsed.description ?? null,
-        parsed.status ?? null,
-        parsed.priority ?? null,
-        parsed.startDate ?? null,
-        parsed.dueDate ?? null,
-        parsed.progressMethod ?? null,
-        parsed.archived ?? null,
-      ]
-    );
+      if (existing.archived_at && parsed.archived !== false) {
+        return { error: "Archived projects are read-only until restored", status: 409 as const };
+      }
+
+      if (
+        parsed.status === "completed" &&
+        existing.requires_closure_approval &&
+        !existing.closure_approved_at
+      ) {
+        return {
+          error: "Closure approval is required before marking this project completed",
+          status: 409 as const,
+        };
+      }
+
+      if (parsed.dueDate && existing.due_date && parsed.dueDate !== String(existing.due_date).slice(0, 10)) {
+        if (!parsed.deadlineRevisionReason) {
+          return { error: "A reason is required when revising a project deadline", status: 400 as const };
+        }
+        await client.query(
+          `insert into project_deadline_revisions (organisation_id, project_id, previous_date, new_date, reason, changed_by)
+           values ($1, $2, $3, $4, $5, $6)`,
+          [session.organisationId, id, existing.due_date, parsed.dueDate, parsed.deadlineRevisionReason, session.userId]
+        );
+      }
+
+      const updatedRes = await client.query(
+        `update projects set
+           name = coalesce($3, name),
+           description = coalesce($4, description),
+           status = coalesce($5, status),
+           priority = coalesce($6, priority),
+           start_date = coalesce($7, start_date),
+           due_date = coalesce($8, due_date),
+           progress_method = coalesce($9, progress_method),
+           archived_at = case
+             when $10::boolean is true then now()
+             when $10::boolean is false then null
+             else archived_at
+           end,
+           completed_at = case when $5 = 'completed' and completed_at is null then now() else completed_at end,
+           version = version + 1
+         where id = $1 and organization_id = $2
+         returning *`,
+        [
+          id,
+          session.organisationId,
+          parsed.name ?? null,
+          parsed.description ?? null,
+          parsed.status ?? null,
+          parsed.priority ?? null,
+          parsed.startDate ?? null,
+          parsed.dueDate ?? null,
+          parsed.progressMethod ?? null,
+          parsed.archived ?? null,
+        ]
+      );
+
+      return { existing, updated: updatedRes.rows[0] };
+    });
+
+    if ("error" in txResult) return fail(txResult.error ?? "Project update failed", txResult.status);
 
     await recordAuditEvent({
       organisationId: session.organisationId,
@@ -158,12 +208,13 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       action: parsed.archived === true ? "project.archived" : parsed.archived === false ? "project.restored" : "project.updated",
       entityType: "project",
       entityId: id,
-      previousState: { status: existing.status, due_date: existing.due_date },
-      newState: { status: updatedRes.rows[0].status, due_date: updatedRes.rows[0].due_date },
+      correlationId: request.headers.get("x-request-id"),
+      previousState: { status: txResult.existing.status, due_date: txResult.existing.due_date },
+      newState: { status: txResult.updated.status, due_date: txResult.updated.due_date },
       reason: parsed.deadlineRevisionReason ?? null,
     });
 
-    return ok(updatedRes.rows[0]);
+    return ok(txResult.updated);
   } catch (error) {
     return handleApiError(error);
   }

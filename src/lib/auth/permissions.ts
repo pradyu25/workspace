@@ -65,6 +65,29 @@ export const ROLE_LABELS: Record<BuiltInRole, string> = {
   read_only: "Read-only Member",
 };
 
+export const ROLE_RANK: Record<BuiltInRole, number> = {
+  owner: 100,
+  super_admin: 90,
+  executive: 80,
+  department_manager: 70,
+  project_manager: 60,
+  team_lead: 50,
+  team_member: 40,
+  reviewer: 30,
+  read_only: 20,
+  external_guest: 10,
+};
+
+export function getRoleRank(role: string): number {
+  return role in ROLE_RANK ? ROLE_RANK[role as BuiltInRole] : 0;
+}
+
+export function canAssignRole(actorRole: string, targetRole: string): boolean {
+  if (actorRole === "owner") return true;
+  if (targetRole === "owner" || targetRole === "super_admin") return false;
+  return getRoleRank(actorRole) > getRoleRank(targetRole);
+}
+
 export const ROLE_PERMISSIONS: Record<BuiltInRole, ReadonlySet<Permission>> = {
   owner: new Set(PERMISSIONS),
   super_admin: new Set(PERMISSIONS),

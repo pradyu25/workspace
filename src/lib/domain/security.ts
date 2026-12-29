@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import sanitizeHtml from "sanitize-html";
 
 const DANGEROUS_EXTENSIONS = new Set([
   ".exe",
@@ -14,7 +15,21 @@ const DANGEROUS_EXTENSIONS = new Set([
   ".jar",
   ".htm",
   ".html",
+  ".xhtml",
+  ".xml",
   ".svg",
+  ".svgz",
+  ".js",
+  ".mjs",
+  ".cjs",
+  ".php",
+  ".py",
+  ".rb",
+  ".hta",
+  ".lnk",
+  ".docm",
+  ".xlsm",
+  ".pptm",
 ]);
 
 const PREVIEWABLE_MIMES = new Set([
@@ -36,16 +51,24 @@ export function sanitizeFileName(rawName: string): string {
   const cleaned = base
     .replace(/[\u0000-\u001f\u007f<>:"/\\|?*]+/g, "_")
     .replace(/\.{2,}/g, ".")
+    .replace(/[. ]+$/g, "")
     .trim()
     .slice(0, 180);
   return cleaned || "file";
 }
 
 export function isBlockedUploadExtension(fileName: string): boolean {
-  const lower = fileName.toLowerCase();
-  const dot = lower.lastIndexOf(".");
-  if (dot === -1) return false;
-  return DANGEROUS_EXTENSIONS.has(lower.slice(dot));
+  const lower = fileName.trim().replace(/[. ]+$/g, "").toLowerCase();
+  const parts = lower.split(".");
+  if (parts.length < 2) return false;
+  // Block both final extension and disguised double extensions like report.html.txt
+  const lastExt = `.${parts[parts.length - 1]}`;
+  if (DANGEROUS_EXTENSIONS.has(lastExt)) return true;
+  if (parts.length >= 3) {
+    const prevExt = `.${parts[parts.length - 2]}`;
+    if (DANGEROUS_EXTENSIONS.has(prevExt)) return true;
+  }
+  return false;
 }
 
 export function isSafePreviewMime(mimeType: string): boolean {
@@ -82,16 +105,36 @@ export function buildSafeDownloadHeaders(fileName: string, mimeType: string, inl
 }
 
 /**
- * Strips script/event-handler/dangerous-protocol HTML before rendering rich text.
- * Use in addition to Tiptap's ProseMirror schema enforcement.
+ * Strictly sanitizes rich-text HTML via sanitize-html allowlist before storage or rendering.
  */
 export function sanitizeRichTextHtml(html: string): string {
   if (!html) return "";
-  return html
-    .replace(/<\s*(script|style|iframe|object|embed|form|svg|math)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, "")
-    .replace(/<\s*(script|style|iframe|object|embed|form|input|meta|link|base)[^>]*\/?>/gi, "")
-    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/(href|src)\s*=\s*(?:"\s*(?:javascript|vbscript|data:text\/html)[^"]*"|'\s*(?:javascript|vbscript|data:text\/html)[^']*')/gi, '$1="#"');
+  return sanitizeHtml(html, {
+    allowedTags: [
+      "h1", "h2", "h3", "h4", "p", "br", "hr",
+      "strong", "b", "em", "i", "u", "s", "code", "pre",
+      "blockquote", "ul", "ol", "li",
+      "a", "table", "thead", "tbody", "tr", "th", "td",
+    ],
+    allowedAttributes: {
+      a: ["href", "target", "rel"],
+      th: ["colspan", "rowspan"],
+      td: ["colspan", "rowspan"],
+    },
+    allowedSchemes: ["http", "https", "mailto"],
+    allowProtocolRelative: false,
+    disallowedTagsMode: "discard",
+    transformTags: {
+      a: (tagName, attribs) => ({
+        tagName,
+        attribs: {
+          ...attribs,
+          rel: "noopener noreferrer nofollow",
+          target: "_blank",
+        },
+      }),
+    },
+  });
 }
 
 export function generateSecureToken(bytes = 32): string {
@@ -99,7 +142,10 @@ export function generateSecureToken(bytes = 32): string {
 }
 
 export function hashToken(token: string, pepper = ""): string {
-  return crypto.createHash("sha256").update(`${pepper}:${token}`).digest("hex");
+  if (pepper) {
+    return crypto.createHmac("sha256", pepper).update(token).digest("hex");
+  }
+  return crypto.createHash("sha256").update(`:${token}`).digest("hex");
 }
 
 export function validateUploadPolicy(params: {

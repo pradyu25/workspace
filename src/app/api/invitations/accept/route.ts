@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fail, handleApiError, ok } from "@/lib/api/response";
+import { checkRateLimit, fail, getClientIp, handleApiError, ok } from "@/lib/api/response";
 import { getSession } from "@/lib/auth/session";
 import { withTransaction } from "@/lib/db";
 import { hashToken } from "@/lib/domain/security";
@@ -11,6 +11,14 @@ const acceptSchema = z.object({ token: z.string().min(16).max(256) });
 export async function POST(request: Request) {
   try {
     const session = await getSession();
+    if (!checkRateLimit(`invite-accept:${session.userId}:${getClientIp(request)}`, 15, 60_000)) {
+      return fail("Too many invitation attempts. Please wait a minute and try again.", 429);
+    }
+
+    if (!session.email) {
+      return fail("A verified account email is required to accept an invitation", 403);
+    }
+
     const { token } = acceptSchema.parse(await request.json());
     const tokenHash = hashToken(token, getServerEnv().signingSecret);
 
@@ -29,8 +37,30 @@ export async function POST(request: Request) {
       if (new Date(invite.expires_at).getTime() < Date.now()) {
         return { error: "Invitation has expired", status: 410 as const };
       }
-      if (session.email && invite.email.toLowerCase() !== session.email.toLowerCase()) {
+      if (!session.email || invite.email.toLowerCase() !== session.email.toLowerCase()) {
         return { error: "Invitation email does not match the signed-in account", status: 403 as const };
+      }
+      if (!session.emailConfirmedAt) {
+        return { error: "Please verify your email address before accepting this invitation", status: 403 as const };
+      }
+
+      const existingMember = await client.query<{ status: string; role: string }>(
+        `select status, role from organisation_members
+         where organisation_id = $1 and user_id = $2 for update`,
+        [invite.organisation_id, session.userId]
+      );
+      if (existingMember.rows[0]) {
+        const status = existingMember.rows[0].status;
+        if (status === "suspended" || status === "deactivated") {
+          return {
+            error: "Your membership in this organisation is suspended or deactivated. Contact an administrator.",
+            status: 403 as const,
+          };
+        }
+        return {
+          error: "You are already a member of this organisation.",
+          status: 409 as const,
+        };
       }
 
       await client.query(
@@ -41,9 +71,7 @@ export async function POST(request: Request) {
 
       await client.query(
         `insert into organisation_members (organisation_id, user_id, role, status, invited_by)
-         values ($1, $2, $3, 'active', null)
-         on conflict (organisation_id, user_id)
-         do update set role = excluded.role, status = 'active', deactivated_at = null`,
+         values ($1, $2, $3, 'active', null)`,
         [invite.organisation_id, session.userId, invite.role_key]
       );
 
@@ -65,6 +93,7 @@ export async function POST(request: Request) {
       action: "invitation.accepted",
       entityType: "invitation",
       entityId: accepted.inviteId,
+      correlationId: request.headers.get("x-request-id"),
       newState: { role: accepted.role },
     });
 
