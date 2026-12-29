@@ -159,7 +159,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         if (active && json?.data) setMe(json.data);
       })
       .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
+  useEffect(() => {
+    let active = true;
     fetch("/api/notifications")
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {

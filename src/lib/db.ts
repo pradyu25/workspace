@@ -13,13 +13,15 @@ export function getPool(): Pool | null {
 
   if (!global.peerupPool) {
     const sslCa = process.env.DATABASE_SSL_CA;
+    const strictSsl =
+      Boolean(sslCa) || process.env.DATABASE_SSL_STRICT === "true";
     const allowSelfSigned = process.env.DATABASE_SSL_ALLOW_SELF_SIGNED === "true";
     global.peerupPool = new Pool({
       connectionString: process.env.DATABASE_URL,
       ssl:
         process.env.DATABASE_SSL === "true"
           ? {
-              rejectUnauthorized: !allowSelfSigned,
+              rejectUnauthorized: allowSelfSigned ? false : strictSsl,
               ...(sslCa ? { ca: sslCa } : {}),
             }
           : undefined,

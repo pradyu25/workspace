@@ -43,21 +43,15 @@ export async function getSession(requestedOrgId?: string | null): Promise<Authen
     throw new AuthError("Authentication required", 401);
   }
 
-  const profileRes = await query<{ display_name: string | null; timezone: string }>(
-    `select display_name, coalesce(timezone, 'UTC') as timezone from profiles where id = $1`,
-    [user.id]
-  );
-  const profile = profileRes.rows[0];
-
-  const memberRes = requestedOrgId
-    ? await query<{ organisation_id: string; role: string; status: AuthzContext["memberStatus"] }>(
+  const memberQuery = requestedOrgId
+    ? query<{ organisation_id: string; role: string; status: AuthzContext["memberStatus"] }>(
         `select organisation_id, role, status
          from organisation_members
          where user_id = $1 and organisation_id = $2 and status = 'active'
          limit 1`,
         [user.id, requestedOrgId]
       )
-    : await query<{ organisation_id: string; role: string; status: AuthzContext["memberStatus"] }>(
+    : query<{ organisation_id: string; role: string; status: AuthzContext["memberStatus"] }>(
         `select organisation_id, role, status
          from organisation_members
          where user_id = $1 and status = 'active'
@@ -66,6 +60,14 @@ export async function getSession(requestedOrgId?: string | null): Promise<Authen
         [user.id]
       );
 
+  const [profileRes, memberRes] = await Promise.all([
+    query<{ display_name: string | null; timezone: string }>(
+      `select display_name, coalesce(timezone, 'UTC') as timezone from profiles where id = $1`,
+      [user.id]
+    ),
+    memberQuery,
+  ]);
+  const profile = profileRes.rows[0];
   const membership = memberRes.rows[0];
   let customPermissions: Permission[] = [];
   if (membership?.organisation_id && membership.status === "active") {

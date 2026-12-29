@@ -56,8 +56,7 @@ function LoginForm() {
       setBusy(false);
       return;
     }
-    router.push(nextPath);
-    router.refresh();
+    router.replace(nextPath);
   }
 
   async function handleOAuth(provider: "google" | "azure") {
