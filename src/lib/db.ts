@@ -1,7 +1,7 @@
 import { Pool, type PoolClient, type QueryResult, type QueryResultRow } from "pg";
 
 declare global {
-  var orbitPool: Pool | undefined;
+  var peerupPool: Pool | undefined;
 }
 
 export function isDatabaseConfigured(): boolean {
@@ -11,8 +11,8 @@ export function isDatabaseConfigured(): boolean {
 export function getPool(): Pool | null {
   if (!process.env.DATABASE_URL) return null;
 
-  if (!global.orbitPool) {
-    global.orbitPool = new Pool({
+  if (!global.peerupPool) {
+    global.peerupPool = new Pool({
       connectionString: process.env.DATABASE_URL,
       ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: false } : undefined,
       max: Math.min(Math.max(Number(process.env.DATABASE_POOL_MAX ?? "10"), 1), 25),
@@ -21,7 +21,7 @@ export function getPool(): Pool | null {
     });
   }
 
-  return global.orbitPool;
+  return global.peerupPool;
 }
 
 export async function query<T extends QueryResultRow = QueryResultRow>(

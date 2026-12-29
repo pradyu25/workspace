@@ -14,7 +14,7 @@ describe.skipIf(!runDbTests)("PostgreSQL multi-tenant isolation & RLS (requires 
       select tablename, rowsecurity from pg_tables where schemaname = 'public'
     `);
     await client.end();
-    const unprotected = res.rows.filter((r) => !r.rowsecurity && r.tablename !== "_orbit_migrations");
+    const unprotected = res.rows.filter((r) => !r.rowsecurity && r.tablename !== "_peerup_migrations");
     expect(unprotected).toEqual([]);
   });
 });

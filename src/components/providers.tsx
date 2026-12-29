@@ -67,8 +67,7 @@ export function Providers({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   useEffect(() => {
-    const saved = (window.localStorage.getItem("peerup-theme") ??
-      window.localStorage.getItem("orbit-theme")) as ThemeMode | null;
+    const saved = window.localStorage.getItem("peerup-theme") as ThemeMode | null;
     const mode = saved === "light" || saved === "dark" || saved === "system" ? saved : "light";
     if (mode !== "light") {
       const id = window.requestAnimationFrame(() => setThemeState(mode));

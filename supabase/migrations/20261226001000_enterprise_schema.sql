@@ -1,4 +1,4 @@
--- Orbit Workspace — Enterprise Multi-Tenant Schema Extension
+-- Peerup Collective — Enterprise Multi-Tenant Schema Extension
 -- Runs after 20261226000000_initial.sql
 -- Uses UTC timestamps (timestamptz), UUID primary keys, strict FKs, tenant identifiers,
 -- uniqueness constraints, full-text search indexes, and immutable history tables.

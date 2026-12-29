@@ -1,5 +1,5 @@
 /**
- * Orbit Workspace — Playwright E2E Workflow Suite Specification
+ * Peerup Collective — Playwright E2E Workflow Suite Specification
  *
  * Requires:
  *  - npm install -D @playwright/test && npx playwright install

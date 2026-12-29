@@ -15,6 +15,6 @@ Executed on local environment (`Node.js v24.19.0`, `npm 11.17.0`, Windows, no li
 ## Not Yet Executed (External Prerequisites Required)
 
 - **PostgreSQL RLS & Multi-tenant Integration Tests:** `tests/integration/db-isolation.test.ts` and `scripts/rls-security-check.mjs` require a live `DATABASE_URL` after running `npm run db:migrate`.
-- **Playwright End-to-End Workflows (30 workflows):** Specification documented in `tests/e2e/orbit.spec.ts`; requires installing `@playwright/test` + browsers and running against a live PostgreSQL + Supabase Auth environment.
+- **Playwright End-to-End Workflows (30 workflows):** Specification documented in `tests/e2e/peerup.spec.ts`; requires installing `@playwright/test` + browsers and running against a live PostgreSQL + Supabase Auth environment.
 - **axe-core Accessibility Audit:** Specification documented in `tests/a11y/accessibility.spec.ts`; requires `@playwright/test` + `@axe-core/playwright` against a live server.
 - **Live Supabase Storage & Realtime smoke tests:** Require live Supabase credentials and private bucket setup.

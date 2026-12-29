@@ -1,5 +1,5 @@
 /**
- * Orbit Workspace — axe-core Accessibility Suite Specification
+ * Peerup Collective — axe-core Accessibility Suite Specification
  *
  * Target standard: WCAG 2.2 Level AA.
  * Requires @playwright/test and @axe-core/playwright against a running server.

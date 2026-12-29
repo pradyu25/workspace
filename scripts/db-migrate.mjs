@@ -21,14 +21,14 @@ const client = new pg.Client({
 
 await client.connect();
 await client.query(`
-  create table if not exists _orbit_migrations (
+  create table if not exists _peerup_migrations (
     filename text primary key,
     applied_at timestamptz not null default now()
   );
 `);
 
 for (const file of files) {
-  const existing = await client.query(`select 1 from _orbit_migrations where filename = $1`, [file]);
+  const existing = await client.query(`select 1 from _peerup_migrations where filename = $1`, [file]);
   if (existing.rowCount > 0) {
     console.log(`skip: ${file}`);
     continue;
@@ -38,7 +38,7 @@ for (const file of files) {
   await client.query("begin");
   try {
     await client.query(sql);
-    await client.query(`insert into _orbit_migrations (filename) values ($1)`, [file]);
+    await client.query(`insert into _peerup_migrations (filename) values ($1)`, [file]);
     await client.query("commit");
   } catch (err) {
     await client.query("rollback");

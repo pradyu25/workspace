@@ -19,7 +19,7 @@ const res = await client.query(`
   order by tablename asc
 `);
 
-const disabled = res.rows.filter((r) => !r.rowsecurity && r.tablename !== "_orbit_migrations");
+const disabled = res.rows.filter((r) => !r.rowsecurity && r.tablename !== "_peerup_migrations");
 if (disabled.length > 0) {
   console.error("Tables WITHOUT row level security enabled:", disabled.map((r) => r.tablename));
   await client.end();

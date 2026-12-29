@@ -13,7 +13,7 @@
     "test:unit": "vitest run src",
     "test:integration": "vitest run tests/integration",
     "test:coverage": "vitest run src --coverage",
-    "test:e2e": "node -e \"console.log('Playwright E2E tests are in tests/e2e/orbit.spec.ts. Install @playwright/test and configure DATABASE_URL + Supabase Auth to execute.');\"",
+    "test:e2e": "node -e \"console.log('Playwright E2E tests are in tests/e2e/peerup.spec.ts. Install @playwright/test and configure DATABASE_URL + Supabase Auth to execute.');\"",
     "test:a11y": "node -e \"console.log('Accessibility tests are in tests/a11y/accessibility.spec.ts. Install @playwright/test + @axe-core/playwright to execute.');\"",
     "db:migrate": "node scripts/db-migrate.mjs",
     "db:security-check": "node scripts/rls-security-check.mjs",

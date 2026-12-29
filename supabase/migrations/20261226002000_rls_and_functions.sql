@@ -1,4 +1,4 @@
--- Orbit Workspace — Row-Level Security, Authorisation Helpers & Triggers
+-- Peerup Collective — Row-Level Security, Authorisation Helpers & Triggers
 -- Enforces strict tenant isolation, private DM protection (no admin snooping),
 -- immutable audit logs, and cycle-free task dependencies at the database layer.
 

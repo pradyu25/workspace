@@ -1,4 +1,4 @@
--- Orbit Workspace — DEVELOPMENT & TEST SYNTHETIC SEED DATA ONLY
+-- Peerup Collective — DEVELOPMENT & TEST SYNTHETIC SEED DATA ONLY
 -- WARNING: NEVER run this file against a production database.
 -- Run manually only in an isolated local/test PostgreSQL instance after migrations.
 

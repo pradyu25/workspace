@@ -11,7 +11,7 @@
 - [ ] Configure SMTP provider (optional) and OAuth callbacks if enabled
 - [ ] Configure `CLAMAV_SCAN_URL` or accept explicit unscanned-file policy
 - [ ] Populate operator legal variables (`NEXT_PUBLIC_OPERATOR_*`, `NEXT_PUBLIC_GOVERNING_JURISDICTION`) and review templates with counsel
-- [ ] Run Playwright E2E suite (`tests/e2e/orbit.spec.ts`) and axe-core audit (`tests/a11y/accessibility.spec.ts`)
+- [ ] Run Playwright E2E suite (`tests/e2e/peerup.spec.ts`) and axe-core audit (`tests/a11y/accessibility.spec.ts`)
 - [ ] Benchmark Core Web Vitals (LCP, INP, CLS) in staging
 - [ ] Verify backup export (`npm run backup:export`) and restore drill into an isolated DB
 - [ ] Verify hosting plan terms (Vercel Hobby vs Pro) before commercial launch
