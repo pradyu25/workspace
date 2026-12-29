@@ -98,20 +98,22 @@ create policy audit_events_insert on public.audit_events
   );
 
 drop policy if exists notifications_self on public.notifications;
+drop policy if exists notifications_select_self on public.notifications;
 create policy notifications_select_self on public.notifications
   for select to authenticated
-  using (user_id = auth.uid());
+  using (recipient_id = auth.uid());
+drop policy if exists notifications_update_self on public.notifications;
 create policy notifications_update_self on public.notifications
   for update to authenticated
-  using (user_id = auth.uid())
-  with check (user_id = auth.uid());
+  using (recipient_id = auth.uid())
+  with check (recipient_id = auth.uid());
 
 -- Restrict tasks visibility to owner/assignee/project member/org-visible (excluding external guests)
 drop policy if exists tasks_select on public.tasks;
 create policy tasks_select on public.tasks
   for select to authenticated
   using (
-    created_by = auth.uid()
+    owner_id = auth.uid()
     or exists (select 1 from public.task_assignments ta where ta.task_id = tasks.id and ta.user_id = auth.uid())
     or exists (
       select 1 from public.projects p
