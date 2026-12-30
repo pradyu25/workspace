@@ -565,7 +565,8 @@ export function ProjectSettingsTab({
             <label htmlFor="ps-vis" className="block text-xs font-medium">Visibility</label>
             <Select id="ps-vis" value={visibility} onChange={(e) => setVisibility(e.target.value)} className="mt-1.5">
               <option value="organisation">Organisation</option>
-              <option value="project">Project members</option>
+              <option value="department">Department</option>
+              <option value="team">Team / Project members</option>
               <option value="private">Private</option>
             </Select>
           </div>

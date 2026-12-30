@@ -7,7 +7,7 @@ const createFolderSchema = z.object({
   name: z.string().trim().min(1).max(120),
   projectId: z.string().uuid().nullable().optional(),
   parentFolderId: z.string().uuid().nullable().optional(),
-  visibility: z.enum(["organisation", "project", "private"]).default("organisation"),
+  visibility: z.enum(["organisation", "team", "department", "private"]).default("organisation"),
 });
 
 export async function GET(request: Request) {
@@ -36,7 +36,7 @@ export async function GET(request: Request) {
         $3::boolean
         or created_by = $2
         or (visibility = 'organisation' and $4 <> 'external_guest')
-        or (visibility = 'project' and project_id is not null and exists (
+        or (visibility = 'team' and project_id is not null and exists (
           select 1 from project_members pm where pm.project_id = folders.project_id and pm.user_id = $2
         ))
       )`,
@@ -79,7 +79,7 @@ export async function POST(request: Request) {
       if (!okParent) return fail("Parent folder not found in active organisation", 404);
     }
 
-    const visibility = parsed.projectId && parsed.visibility === "organisation" ? "project" : parsed.visibility;
+    const visibility = parsed.projectId && parsed.visibility === "organisation" ? "team" : parsed.visibility;
 
     const res = await query(
       `insert into folders (organisation_id, project_id, parent_folder_id, name, visibility, created_by)

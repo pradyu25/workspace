@@ -1,12 +1,25 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { BrandMark, Button, Input } from "@/components/ui/primitives";
+import { AmbientMeshBackdrop, BorderBeam, GlassPanel } from "@/components/ui/magic-ui";
+import { ThreeScene } from "@/components/ui/three-scene";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { publicEnv } from "@/lib/env";
+
+const subscribeLocation = () => () => {};
+const getLocationSearch = () => window.location.search;
+const getServerSearch = () => "";
+
+function safeNextPath(raw: string | null): string {
+  if (raw && raw.startsWith("/") && !raw.startsWith("//")) {
+    return raw;
+  }
+  return "/workspace";
+}
 
 function passwordStrength(pw: string): { score: number; label: string } {
   let score = 0;
@@ -30,6 +43,9 @@ export default function SignupPage() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const search = useSyncExternalStore(subscribeLocation, getLocationSearch, getServerSearch);
+  const nextPath = safeNextPath(new URLSearchParams(search).get("next"));
+
   const strength = passwordStrength(password);
 
   async function submit(event: FormEvent) {
@@ -47,12 +63,15 @@ export default function SignupPage() {
       return;
     }
 
+    const params = new URLSearchParams(window.location.search);
+    const redirectNext = safeNextPath(params.get("next"));
+
     setBusy(true);
     const { error: signUpError } = await createClient().auth.signUp({
       email,
       password,
       options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=/workspace`,
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(redirectNext)}`,
         data: {
           display_name: displayName,
           terms_version: publicEnv.termsVersion,
@@ -72,8 +91,11 @@ export default function SignupPage() {
   }
 
   return (
-    <main id="main-content" className="grid min-h-screen place-items-center bg-[var(--bg-app)] px-4 py-10">
-      <div className="w-full max-w-md rounded-2xl border border-[var(--border-chrome)] bg-[var(--bg-surface)] p-8 shadow-[var(--shadow-lg)]">
+    <main id="main-content" className="relative grid min-h-screen place-items-center overflow-hidden bg-[var(--bg-app)] px-4 py-10">
+      <AmbientMeshBackdrop intensity="hero" />
+      <ThreeScene variant="hero" className="fixed inset-0 z-0 opacity-85" />
+      <GlassPanel elevated className="relative z-10 w-full max-w-md p-8">
+        <BorderBeam duration={8} />
         <div className="flex items-center justify-between gap-2">
           <Link href="/" className="flex items-center gap-2.5">
             <BrandMark size={34} />
@@ -184,11 +206,14 @@ export default function SignupPage() {
 
         <p className="mt-6 text-center text-xs text-[var(--text-muted)]">
           Already have an account?{" "}
-          <Link href="/login" className="font-semibold text-[var(--primary-ink)] hover:underline">
+          <Link
+            href={nextPath !== "/workspace" ? `/login?next=${encodeURIComponent(nextPath)}` : "/login"}
+            className="font-semibold text-[var(--primary-ink)] hover:underline"
+          >
             Sign in
           </Link>
         </p>
-      </div>
+      </GlassPanel>
     </main>
   );
 }

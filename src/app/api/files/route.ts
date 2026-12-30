@@ -33,7 +33,7 @@ export async function GET(request: Request) {
         $5::boolean
         or f.uploaded_by = $2
         or (f.visibility = 'organisation' and $6 <> 'external_guest')
-        or (f.visibility = 'project' and f.project_id is not null and exists (
+        or (f.visibility = 'team' and f.project_id is not null and exists (
           select 1 from project_members pm where pm.project_id = f.project_id and pm.user_id = $2
         ))
         or exists (select 1 from file_permissions fp where fp.file_id = f.id and fp.user_id = $2 and fp.can_view)
@@ -59,7 +59,7 @@ export async function GET(request: Request) {
         $3::boolean
         or fo.created_by = $2
         or (fo.visibility = 'organisation' and $4 <> 'external_guest')
-        or (fo.visibility = 'project' and fo.project_id is not null and exists (
+        or (fo.visibility = 'team' and fo.project_id is not null and exists (
           select 1 from project_members pm where pm.project_id = fo.project_id and pm.user_id = $2
         ))
       )`,

@@ -15,7 +15,7 @@ const DOC_VISIBILITY_SQL = `(
   or d.created_by = $3
   or (d.visibility = 'organisation' and $5 <> 'external_guest')
   or (
-    d.visibility = 'project' and d.project_id is not null and (
+    d.visibility = 'team' and d.project_id is not null and (
       p.owner_id = $3 or p.manager_id = $3
       or exists (select 1 from project_members pm where pm.project_id = d.project_id and pm.user_id = $3)
     )
@@ -139,7 +139,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
          or d.created_by = $3
          or (d.visibility = 'organisation' and $5 <> 'external_guest')
          or (
-           d.visibility = 'project' and d.project_id is not null and exists (
+           d.visibility = 'team' and d.project_id is not null and exists (
              select 1 from projects p
              where p.id = d.project_id and (
                p.owner_id = $3 or p.manager_id = $3

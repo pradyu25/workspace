@@ -31,7 +31,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
              f.visibility = 'organisation' and $5 <> 'external_guest'
            )
            or (
-             f.visibility = 'project' and f.project_id is not null and (
+             f.visibility = 'team' and f.project_id is not null and (
                p.owner_id = $3 or p.manager_id = $3
                or exists (select 1 from project_members pm where pm.project_id = f.project_id and pm.user_id = $3)
              )

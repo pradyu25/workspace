@@ -7,7 +7,7 @@ import { recordAuditEvent } from "@/lib/repositories/audit";
 const patchFolderSchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   parentFolderId: z.string().uuid().nullable().optional(),
-  visibility: z.enum(["organisation", "project", "private"]).optional(),
+  visibility: z.enum(["organisation", "team", "department", "private"]).optional(),
   isStarred: z.boolean().optional(),
   restore: z.boolean().optional(),
 });

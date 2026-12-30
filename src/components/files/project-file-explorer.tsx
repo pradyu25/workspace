@@ -496,7 +496,7 @@ export function ProjectFileExplorer({ projectId, projectName, compact = false }:
           name: newFolderName.trim(),
           projectId: projectId ?? null,
           parentFolderId: specialView === "browse" ? currentFolderId : null,
-          visibility: projectId ? "project" : "organisation",
+          visibility: projectId ? "team" : "organisation",
         }),
       });
       const body = await res.json();
@@ -538,7 +538,7 @@ export function ProjectFileExplorer({ projectId, projectName, compact = false }:
         sizeBytes: file.size,
         projectId: projectId ?? null,
         folderId: targetFolderId,
-        visibility: projectId ? "project" : "organisation",
+        visibility: projectId ? "team" : "organisation",
       }),
     });
     const intentBody = await intentRes.json();
@@ -592,7 +592,7 @@ export function ProjectFileExplorer({ projectId, projectName, compact = false }:
                     name: part,
                     projectId: projectId ?? null,
                     parentFolderId: parent,
-                    visibility: projectId ? "project" : "organisation",
+                    visibility: projectId ? "team" : "organisation",
                   }),
                 });
                 if (fRes.ok) {

@@ -42,6 +42,8 @@ import {
   Zap,
 } from "lucide-react";
 import { BrandMark, Button, Input, Modal } from "@/components/ui/primitives";
+import { AmbientMeshBackdrop } from "@/components/ui/magic-ui";
+import { ThreeScene } from "@/components/ui/three-scene";
 import { useTheme } from "@/components/providers";
 import { cn, getInitials } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
@@ -516,8 +518,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[var(--bg-app)]">
-      <div className="hidden lg:block">{sidebarContent(false)}</div>
+    <div className="relative flex h-screen overflow-hidden bg-[var(--bg-app)]">
+      <AmbientMeshBackdrop intensity="subtle" />
+      <ThreeScene variant="ambient" className="fixed inset-0 z-0 opacity-75" />
+
+      <div className="relative z-10 hidden lg:block">{sidebarContent(false)}</div>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
@@ -531,8 +536,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-[var(--border-default)] bg-[var(--bg-glass)] px-4 backdrop-blur-md sm:px-6">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-[var(--border-default)] bg-[var(--bg-glass)] px-4 backdrop-blur-xl sm:px-6">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}

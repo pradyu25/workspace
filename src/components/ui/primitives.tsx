@@ -115,7 +115,7 @@ export function Select({ className, children, ...props }: SelectHTMLAttributes<H
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div className={cn("chrome-card rounded-xl", className)}>
+    <div className={cn("glass-card rounded-xl", className)}>
       {children}
     </div>
   );

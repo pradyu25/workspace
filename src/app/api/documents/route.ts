@@ -20,7 +20,7 @@ export async function GET(request: Request) {
         or d.created_by = $4
         or (d.visibility = 'organisation' and $6 <> 'external_guest')
         or (
-          d.visibility = 'project' and d.project_id is not null and (
+          d.visibility = 'team' and d.project_id is not null and (
             p.owner_id = $4 or p.manager_id = $4
             or exists (select 1 from project_members pm where pm.project_id = d.project_id and pm.user_id = $4)
           )

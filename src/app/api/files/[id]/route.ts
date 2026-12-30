@@ -8,7 +8,7 @@ import { recordAuditEvent } from "@/lib/repositories/audit";
 const patchFileSchema = z.object({
   name: z.string().trim().min(1).max(180).optional(),
   folderId: z.string().uuid().nullable().optional(),
-  visibility: z.enum(["organisation", "project", "private"]).optional(),
+  visibility: z.enum(["organisation", "team", "department", "private"]).optional(),
   isStarred: z.boolean().optional(),
   locked: z.boolean().optional(),
   restore: z.boolean().optional(),

@@ -106,7 +106,7 @@ export async function POST(request: Request) {
       ),
       query(
         `insert into folders (organisation_id, project_id, name, visibility, created_by)
-         select $1, $2, f.name, 'project', $3
+         select $1, $2, f.name, 'team', $3
          from unnest($4::text[]) as f(name)`,
         [
           session.organisationId,

@@ -6,6 +6,13 @@ import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { BrandMark, Button, Input } from "@/components/ui/primitives";
+import {
+  AmbientMeshBackdrop,
+  BorderBeam,
+  GlassPanel,
+  MagicShimmerPill,
+} from "@/components/ui/magic-ui";
+import { ThreeScene } from "@/components/ui/three-scene";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { publicEnv } from "@/lib/env";
 
@@ -95,28 +102,34 @@ function LoginForm() {
   }
 
   return (
-    <main id="main-content" className="grid min-h-screen lg:grid-cols-[1.05fr_0.95fr] bg-[var(--bg-app)]">
-      <div className="hidden flex-col justify-between border-r border-[var(--sidebar-border)] bg-[var(--bg-sidebar)] p-12 text-white lg:flex">
-        <Link href="/" className="flex items-center gap-2.5">
-          <BrandMark size={36} />
-          <span className="text-base font-semibold tracking-[-0.02em]">Peerup Collective</span>
-        </Link>
-        <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em]" style={{ color: "var(--accent-bar)" }}>
+    <main id="main-content" className="relative grid min-h-screen overflow-hidden bg-[var(--bg-app)] lg:grid-cols-[1.05fr_0.95fr]">
+      <AmbientMeshBackdrop intensity="hero" />
+
+      <div className="relative hidden flex-col justify-between overflow-hidden border-r border-[var(--sidebar-border)] bg-[var(--bg-sidebar)] p-12 text-white lg:flex">
+        <ThreeScene variant="hero" className="pointer-events-none absolute inset-0 z-0 opacity-90" />
+        <div className="relative z-10">
+          <Link href="/" className="inline-flex items-center gap-2.5">
+            <BrandMark size={36} />
+            <span className="text-base font-semibold tracking-[-0.02em]">Peerup Collective</span>
+          </Link>
+        </div>
+        <div className="relative z-10">
+          <MagicShimmerPill className="border-white/15 bg-white/10 text-white">
             Isolated Multi-Tenant Workspace
-          </p>
-          <h2 className="mt-4 max-w-md text-3xl font-semibold leading-tight tracking-[-0.03em]">
+          </MagicShimmerPill>
+          <h2 className="mt-5 max-w-md text-3xl font-semibold leading-tight tracking-[-0.03em]">
             Every project, approval, and document — governed under one roof.
           </h2>
           <p className="mt-4 max-w-md text-sm leading-6 text-zinc-400">
             Session security powered by PKCE authentication, strict role-based access control, and immutable audit logging.
           </p>
         </div>
-        <p className="font-mono text-[11px] text-zinc-500">Zero ad tracking · Private by default</p>
+        <p className="relative z-10 font-mono text-[11px] text-zinc-500">Zero ad tracking · Private by default</p>
       </div>
 
-      <div className="grid place-items-center px-4 py-12 sm:px-8">
-        <div className="w-full max-w-md rounded-2xl border border-[var(--border-chrome)] bg-[var(--bg-surface)] p-8 shadow-[var(--shadow-lg)]">
+      <div className="relative z-10 grid place-items-center px-4 py-12 sm:px-8">
+        <GlassPanel elevated className="w-full max-w-md p-8">
+          <BorderBeam duration={8} />
           <div className="flex items-center justify-between gap-2">
             <Link href="/" className="flex items-center gap-2.5 lg:hidden">
               <BrandMark size={32} />
@@ -204,7 +217,7 @@ function LoginForm() {
             <span>·</span>
             <Link href="/privacy-center" prefetch={false} className="hover:text-[var(--text-main)]">Privacy Center</Link>
           </div>
-        </div>
+        </GlassPanel>
       </div>
     </main>
   );
