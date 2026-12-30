@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { fail, handleApiError, ok } from "@/lib/api/response";
-import { assertResourceInOrg, requireOrgPermission, resolveOrgIdFromRequest } from "@/lib/auth/session";
+import { assertResourceInOrg, isProjectAccessible, requireOrgPermission, resolveOrgIdFromRequest } from "@/lib/auth/session";
 import { query } from "@/lib/db";
 
 const createFolderSchema = z.object({
@@ -13,14 +13,45 @@ const createFolderSchema = z.object({
 export async function GET(request: Request) {
   try {
     const session = await requireOrgPermission("files.read", resolveOrgIdFromRequest(request));
+    const url = new URL(request.url);
+    const projectId = url.searchParams.get("projectId");
+    const includeTrash = url.searchParams.get("includeTrash") === "true";
+
+    if (projectId) {
+      const accessible = await isProjectAccessible({
+        organisationId: session.organisationId,
+        projectId,
+        userId: session.userId,
+        role: session.role,
+      });
+      if (!accessible) return fail("Project not found or access denied", 404);
+    }
+
     const isPrivileged = session.role === "owner" || session.role === "super_admin";
+    const params: unknown[] = [session.organisationId, session.userId, isPrivileged, session.role];
+    const filters = [
+      "organisation_id = $1",
+      includeTrash ? "deleted_at is not null" : "deleted_at is null",
+      `(
+        $3::boolean
+        or created_by = $2
+        or (visibility = 'organisation' and $4 <> 'external_guest')
+        or (visibility = 'project' and project_id is not null and exists (
+          select 1 from project_members pm where pm.project_id = folders.project_id and pm.user_id = $2
+        ))
+      )`,
+    ];
+    if (projectId) {
+      params.push(projectId);
+      filters.push(`project_id = $${params.length}`);
+    }
+
     const res = await query(
-      `select id, project_id, parent_folder_id, name, visibility, created_at
+      `select id, project_id, parent_folder_id, original_parent_folder_id, name, visibility, is_starred, deleted_at, created_at
        from folders
-       where organisation_id = $1 and deleted_at is null
-         and ($3::boolean or created_by = $2 or (visibility = 'organisation' and $4 <> 'external_guest'))
+       where ${filters.join(" and ")}
        order by name asc`,
-      [session.organisationId, session.userId, isPrivileged, session.role]
+      params
     );
     return ok(res.rows);
   } catch (error) {
@@ -33,10 +64,22 @@ export async function POST(request: Request) {
     const session = await requireOrgPermission("files.upload", resolveOrgIdFromRequest(request));
     const parsed = createFolderSchema.parse(await request.json());
 
+    if (parsed.projectId) {
+      const accessible = await isProjectAccessible({
+        organisationId: session.organisationId,
+        projectId: parsed.projectId,
+        userId: session.userId,
+        role: session.role,
+      });
+      if (!accessible) return fail("Project not found or access denied", 404);
+    }
+
     if (parsed.parentFolderId) {
       const okParent = await assertResourceInOrg("folders", parsed.parentFolderId, session.organisationId);
       if (!okParent) return fail("Parent folder not found in active organisation", 404);
     }
+
+    const visibility = parsed.projectId && parsed.visibility === "organisation" ? "project" : parsed.visibility;
 
     const res = await query(
       `insert into folders (organisation_id, project_id, parent_folder_id, name, visibility, created_by)
@@ -46,7 +89,7 @@ export async function POST(request: Request) {
         parsed.projectId ?? null,
         parsed.parentFolderId ?? null,
         parsed.name,
-        parsed.visibility,
+        visibility,
         session.userId,
       ]
     );

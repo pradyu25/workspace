@@ -2,7 +2,6 @@
 
 import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import Link from "next/link";
 import { Archive, Plus, Trash2 } from "lucide-react";
 import {
   Badge,
@@ -21,6 +20,16 @@ import {
 import { KanbanBoard, type KanbanTask } from "@/components/kanban/kanban-board";
 import { TaskInspectorExtras } from "@/components/kanban/task-inspector";
 import { GanttTimeline } from "@/components/timeline/gantt-timeline";
+import { ProjectFileExplorer } from "@/components/files/project-file-explorer";
+import {
+  ProjectActivityTab,
+  ProjectApprovalsTab,
+  ProjectCalendarTab,
+  ProjectChatTab,
+  ProjectDocumentsTab,
+  ProjectSettingsTab,
+} from "@/components/projects/project-workspace-tabs";
+import { AvatarFanOut, NumberOdometer, TextDecode } from "@/components/ui/motion-primitives";
 import { useToast } from "@/components/providers";
 import type { ScheduleHealth } from "@/lib/domain/deadlines";
 
@@ -234,14 +243,6 @@ function ProjectWorkspaceContent() {
     })),
   ];
 
-  const moduleHref = (target: ProjectTab) => {
-    const q = `?projectId=${encodeURIComponent(params.id)}`;
-    if (target === "Chat") return `/messages${q}`;
-    if (target === "Activity") return `/admin`;
-    if (target === "Settings") return `/settings`;
-    return `/${target.toLowerCase()}${q}`;
-  };
-
   return (
     <div>
       <PageHeader
@@ -291,16 +292,20 @@ function ProjectWorkspaceContent() {
       {tab === "Overview" && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <Card className="p-5">
-            <p className="text-xs text-[var(--text-subtle)]">Calculated Progress ({detail.project.progress_method})</p>
-            <p className="mt-2 text-3xl font-semibold tabular-nums">{detail.progress.percent.toFixed(0)}%</p>
+            <p className="text-xs text-[var(--text-subtle)]">
+              <TextDecode text={`PROGRESS · ${detail.project.progress_method.toUpperCase()}`} />
+            </p>
+            <p className="mt-2 text-3xl font-semibold tabular-nums">
+              <NumberOdometer value={detail.progress.percent} suffix="%" />
+            </p>
             <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
               <div
                 style={{ width: `${detail.progress.percent}%`, background: "var(--primary)" }}
-                className="h-full rounded-full"
+                className="h-full rounded-full transition-[width] duration-500 ease-out"
               />
             </div>
             <p className="mt-2 text-xs text-[var(--text-muted)] tabular-nums">
-              {detail.progress.completedCount} / {detail.progress.applicableCount} items complete
+              <NumberOdometer value={detail.progress.completedCount} /> / {detail.progress.applicableCount} items complete
             </p>
             {detail.progress.blockers.map((b) => (
               <p key={b} className="mt-2 text-xs text-[var(--warning)]">{b}</p>
@@ -316,10 +321,19 @@ function ProjectWorkspaceContent() {
             </p>
           </Card>
           <Card className="p-5">
-            <p className="text-xs text-[var(--text-subtle)]">Members & Risks</p>
-            <p className="mt-2 text-lg font-semibold tabular-nums">
-              {detail.members.length} members · {detail.risks.length} risks
-            </p>
+            <p className="text-xs text-[var(--text-subtle)]">Team & Risks</p>
+            <div className="mt-2.5 flex items-center justify-between gap-2">
+              <AvatarFanOut
+                members={detail.members.map((m) => ({
+                  id: m.user_id,
+                  name: m.display_name || m.email || "Member",
+                  subtitle: m.project_role,
+                }))}
+              />
+              <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
+                <NumberOdometer value={detail.risks.length} /> risk{detail.risks.length === 1 ? "" : "s"}
+              </span>
+            </div>
           </Card>
         </div>
       )}
@@ -363,9 +377,36 @@ function ProjectWorkspaceContent() {
 
       {tab === "Timeline" && <GanttTimeline items={timelineItems} />}
 
+      {tab === "Calendar" && <ProjectCalendarTab projectId={detail.project.id} />}
+
+      {tab === "Chat" && (
+        <ProjectChatTab projectId={detail.project.id} projectName={detail.project.name} />
+      )}
+
+      {tab === "Files" && (
+        <ProjectFileExplorer
+          projectId={detail.project.id}
+          projectName={detail.project.name}
+          compact
+        />
+      )}
+
+      {tab === "Documents" && <ProjectDocumentsTab projectId={detail.project.id} />}
+
+      {tab === "Approvals" && <ProjectApprovalsTab projectId={detail.project.id} />}
+
       {tab === "Members" && (
         <Card className="p-5">
-          <h2 className="mb-3 text-sm font-semibold">Project Members</h2>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-semibold">Project Members</h2>
+            <AvatarFanOut
+              members={detail.members.map((m) => ({
+                id: m.user_id,
+                name: m.display_name || m.email || "Member",
+                subtitle: m.project_role,
+              }))}
+            />
+          </div>
           <ul className="divide-y divide-[var(--border-default)] text-sm">
             {detail.members.map((m) => (
               <li key={m.user_id} className="flex items-center justify-between py-2.5">
@@ -377,24 +418,10 @@ function ProjectWorkspaceContent() {
         </Card>
       )}
 
-      {(tab === "Calendar" ||
-        tab === "Chat" ||
-        tab === "Files" ||
-        tab === "Documents" ||
-        tab === "Approvals" ||
-        tab === "Activity" ||
-        tab === "Settings") && (
-        <Card className="p-6">
-          <h2 className="text-sm font-semibold text-[var(--text-main)]">{tab}</h2>
-          <p className="mt-1.5 text-sm text-[var(--text-muted)]">
-            Jump straight into the {tab.toLowerCase()} workspace module scoped to this project.
-          </p>
-          <div className="mt-4">
-            <Link href={moduleHref(tab)}>
-              <Button variant="secondary">Open {tab}</Button>
-            </Link>
-          </div>
-        </Card>
+      {tab === "Activity" && <ProjectActivityTab projectId={detail.project.id} />}
+
+      {tab === "Settings" && (
+        <ProjectSettingsTab project={detail.project} onUpdated={() => void load()} />
       )}
 
       <SlideOverDrawer

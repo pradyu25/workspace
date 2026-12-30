@@ -36,7 +36,10 @@ export async function proxy(request: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-  if (supabaseUrl && supabaseAnonKey && isProtectedPath(request.nextUrl.pathname)) {
+  const pathname = request.nextUrl.pathname;
+  const isRoot = pathname === "/";
+
+  if (supabaseUrl && supabaseAnonKey && (isRoot || isProtectedPath(pathname))) {
     const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
       cookies: {
         getAll() {
@@ -48,7 +51,11 @@ export async function proxy(request: NextRequest) {
           }
           response = NextResponse.next({ request: { headers: requestHeaders } });
           for (const { name, value, options } of cookiesToSet) {
-            response.cookies.set(name, value, options);
+            response.cookies.set(name, value, {
+              ...options,
+              sameSite: options?.sameSite ?? "lax",
+              secure: process.env.NODE_ENV === "production" ? true : options?.secure,
+            });
           }
         },
       },
@@ -57,10 +64,19 @@ export async function proxy(request: NextRequest) {
       data: { user },
     } = await supabase.auth.getUser();
 
+    if (isRoot) {
+      const targetUrl = request.nextUrl.clone();
+      targetUrl.pathname = user ? "/workspace" : "/login";
+      targetUrl.search = "";
+      const redirectResponse = NextResponse.redirect(targetUrl);
+      redirectResponse.headers.set("X-Request-Id", requestId);
+      return redirectResponse;
+    }
+
     if (!user) {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = "/login";
-      loginUrl.search = `?next=${encodeURIComponent(request.nextUrl.pathname + request.nextUrl.search)}`;
+      loginUrl.search = `?next=${encodeURIComponent(pathname + request.nextUrl.search)}`;
       const redirectResponse = NextResponse.redirect(loginUrl);
       redirectResponse.headers.set("X-Request-Id", requestId);
       return redirectResponse;

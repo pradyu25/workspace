@@ -3,7 +3,7 @@
 import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Check, CheckCircle2, Plus, RotateCcw } from "lucide-react";
+import { CheckCircle2, Plus } from "lucide-react";
 import {
   Badge,
   Button,
@@ -19,6 +19,7 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers";
+import { CheckmarkDraw } from "@/components/ui/motion-primitives";
 import type { ScheduleHealth } from "@/lib/domain/deadlines";
 
 interface TaskAssignee {
@@ -520,7 +521,7 @@ function MyWorkContent() {
                               : "border-[var(--border-strong)] text-transparent hover:border-[var(--primary)]"
                           }`}
                         >
-                          {isDone ? <RotateCcw className="h-3 w-3" /> : <Check className="h-3.5 w-3.5" />}
+                          <CheckmarkDraw checked={isDone} />
                         </button>
                         <div className="min-w-0">
                           {t.project_id ? (

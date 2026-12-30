@@ -66,7 +66,10 @@ export default function SettingsPage() {
                 key={mode}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setTheme(mode)}
+                onClick={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setTheme(mode, { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+                }}
                 className={cn(
                   "flex flex-col rounded-xl border p-4 text-left transition-all",
                   active

@@ -197,6 +197,13 @@ function LoginForm() {
               Create an account
             </Link>
           </p>
+          <div className="mt-5 flex items-center justify-center gap-3 border-t border-[var(--border-default)] pt-4 text-[11px] text-[var(--text-subtle)]">
+            <Link href="/legal/terms-and-conditions" prefetch={false} className="hover:text-[var(--text-main)]">Terms</Link>
+            <span>·</span>
+            <Link href="/legal/privacy-policy" prefetch={false} className="hover:text-[var(--text-main)]">Privacy</Link>
+            <span>·</span>
+            <Link href="/privacy-center" prefetch={false} className="hover:text-[var(--text-main)]">Privacy Center</Link>
+          </div>
         </div>
       </div>
     </main>

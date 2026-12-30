@@ -98,11 +98,44 @@ export async function POST(request: Request) {
     );
 
     const created = result.rows[0];
-    await query(
-      `insert into project_members (organisation_id, project_id, user_id, project_role)
-       values ($1, $2, $3, 'manager') on conflict do nothing`,
-      [session.organisationId, created.id, session.userId]
-    );
+    await Promise.all([
+      query(
+        `insert into project_members (organisation_id, project_id, user_id, project_role)
+         values ($1, $2, $3, 'manager') on conflict do nothing`,
+        [session.organisationId, created.id, session.userId]
+      ),
+      query(
+        `insert into folders (organisation_id, project_id, name, visibility, created_by)
+         select $1, $2, f.name, 'project', $3
+         from unnest($4::text[]) as f(name)`,
+        [
+          session.organisationId,
+          created.id,
+          session.userId,
+          ["Briefs", "Deliverables", "Meetings", "Assets"],
+        ]
+      ),
+      (async () => {
+        const chRes = await query<{ id: string }>(
+          `insert into channels (organisation_id, project_id, kind, name, description, created_by)
+           values ($1, $2, 'project', $3, $4, $5) returning id`,
+          [
+            session.organisationId,
+            created.id,
+            created.name,
+            `Dedicated channel for ${created.name}`,
+            session.userId,
+          ]
+        );
+        if (chRes.rows[0]?.id) {
+          await query(
+            `insert into channel_memberships (organisation_id, channel_id, user_id, role)
+             values ($1, $2, $3, 'owner') on conflict do nothing`,
+            [session.organisationId, chRes.rows[0].id, session.userId]
+          );
+        }
+      })(),
+    ]);
 
     await recordAuditEvent({
       organisationId: session.organisationId,

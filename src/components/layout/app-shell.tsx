@@ -628,7 +628,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             aria-label={`Toggle theme (current: ${paletteName})`}
-            onClick={() => setTheme(theme === "dark" ? "light" : theme === "light" ? "system" : "dark")}
+            onClick={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const next = theme === "dark" ? "light" : theme === "light" ? "system" : "dark";
+              setTheme(next, { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+            }}
             className="grid h-8.5 w-8.5 place-items-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)]"
             title={`Theme: ${theme}`}
           >

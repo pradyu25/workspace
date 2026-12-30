@@ -13,6 +13,7 @@ import {
   SkeletonGrid,
 } from "@/components/ui/primitives";
 import { ScheduleHealthChart } from "@/components/charts/dashboard-charts";
+import { NumberOdometer } from "@/components/ui/motion-primitives";
 import { buildCsv, formatBytes } from "@/lib/utils";
 
 interface ReportPayload {
@@ -169,7 +170,7 @@ export default function DashboardPage() {
                   <Badge tone="neutral">{data.summary.totalProjects} total</Badge>
                 </div>
                 <p className="mt-3 text-3xl font-semibold tracking-tight text-[var(--text-main)] tabular-nums">
-                  {data.summary.activeProjects}
+                  <NumberOdometer value={data.summary.activeProjects} />
                 </p>
                 <p className="mt-1.5 text-xs text-[var(--text-muted)]">
                   {data.summary.completedProjects} completed
