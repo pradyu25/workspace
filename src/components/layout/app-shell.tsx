@@ -339,14 +339,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     ...(!searchQuery.trim()
       ? [
           {
-            id: "theme-obsidian",
-            label: "Switch to Obsidian Crimson (Dark)",
+            id: "theme-dark",
+            label: "Switch to dark mode",
             meta: "Theme",
             run: () => setTheme("dark"),
           },
           {
-            id: "theme-graphite",
-            label: "Switch to Graphite Sunshine (Light)",
+            id: "theme-light",
+            label: "Switch to light mode",
             meta: "Theme",
             run: () => setTheme("light"),
           },
@@ -603,10 +603,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <button
             type="button"
-            aria-label={`Cycle theme (current: ${paletteName})`}
+            aria-label={`Toggle theme (current: ${paletteName})`}
             onClick={() => setTheme(theme === "dark" ? "light" : theme === "light" ? "system" : "dark")}
             className="grid h-8.5 w-8.5 place-items-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)]"
-            title={`Palette: ${paletteName} (${theme})`}
+            title={`Theme: ${theme}`}
           >
             {theme === "dark" ? (
               <Moon className="h-4 w-4" />

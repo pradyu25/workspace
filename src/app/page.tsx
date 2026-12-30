@@ -64,15 +64,9 @@ export default function HomePage() {
             <ThemeToggle />
             <Link
               href="/login"
-              className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-main)] hover:border-[var(--border-chrome)] hover:bg-[var(--bg-subtle)]"
-            >
-              Sign in
-            </Link>
-            <Link
-              href="/workspace"
               className="rounded-lg bg-[var(--primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--primary-text)] hover:bg-[var(--primary-hover)]"
             >
-              Open workspace
+              Sign in
             </Link>
           </nav>
         </div>
@@ -89,9 +83,7 @@ export default function HomePage() {
               Execute projects, govern decisions, and align teams in one quiet workspace.
             </h1>
             <p className="mt-5 max-w-xl text-base leading-7 text-[var(--text-muted)]">
-              Designed for high-trust teams who demand speed, clarity, and strict multi-tenant security. Switch effortlessly between{" "}
-              <span className="font-medium text-[var(--text-main)]">Obsidian Crimson</span> and{" "}
-              <span className="font-medium text-[var(--text-main)]">Graphite Sunshine</span> themes.
+              Designed for high-trust teams who demand speed, clarity, and strict multi-tenant security — with clean light and dark modes built in.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link

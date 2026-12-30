@@ -2,37 +2,7 @@ import { fail, handleApiError, ok, parsePagination } from "@/lib/api/response";
 import { messageSchema } from "@/lib/api/schemas";
 import { requireOrgPermission, resolveOrgIdFromRequest } from "@/lib/auth/session";
 import { query } from "@/lib/db";
-import { canAccessPrivateChannel } from "@/lib/auth/permissions";
-
-async function checkChannelAccess(session: { userId: string; organisationId: string; role: string; memberStatus: "active" | "invited" | "suspended" | "deactivated" | null }, channelId: string) {
-  const res = await query(
-    `select c.id, c.organisation_id, c.kind, c.project_id,
-            exists (select 1 from channel_memberships cm where cm.channel_id = c.id and cm.user_id = $2) as is_channel_member,
-            exists (select 1 from project_members pm where pm.project_id = c.project_id and pm.user_id = $2) as is_project_member,
-            exists (select 1 from department_memberships dm where dm.department_id = c.department_id and dm.user_id = $2) as is_department_member,
-            p.visibility as project_visibility
-     from channels c
-     left join projects p on p.id = c.project_id
-     where c.id = $1`,
-    [channelId, session.userId]
-  );
-  const ch = res.rows[0];
-  if (!ch) return false;
-  return canAccessPrivateChannel({
-    ctx: {
-      userId: session.userId,
-      organisationId: session.organisationId,
-      memberStatus: session.memberStatus ?? "active",
-      role: session.role,
-    },
-    channelOrgId: ch.organisation_id,
-    channelKind: ch.kind,
-    isChannelMember: Boolean(ch.is_channel_member),
-    isProjectMember: Boolean(ch.is_project_member),
-    projectVisibility: ch.project_visibility ?? undefined,
-    isDepartmentMember: Boolean(ch.is_department_member),
-  });
-}
+import { getChannelAccess } from "@/lib/repositories/channels";
 
 export async function GET(request: Request) {
   try {
@@ -41,8 +11,8 @@ export async function GET(request: Request) {
     const channelId = url.searchParams.get("channelId");
     if (!channelId) return fail("channelId is required", 400);
 
-    const allowed = await checkChannelAccess(session, channelId);
-    if (!allowed) return fail("Access to this channel is forbidden", 403);
+    const access = await getChannelAccess(session, channelId);
+    if (!access?.canRead) return fail("Access to this channel is forbidden", 403);
 
     const { limit, offset } = parsePagination(request, 50, 200);
     const res = await query(
@@ -67,8 +37,9 @@ export async function POST(request: Request) {
     const session = await requireOrgPermission("messages.send", resolveOrgIdFromRequest(request));
     const parsed = messageSchema.parse(await request.json());
 
-    const allowed = await checkChannelAccess(session, parsed.channelId);
-    if (!allowed) return fail("Access to this channel is forbidden", 403);
+    const access = await getChannelAccess(session, parsed.channelId);
+    if (!access?.canRead) return fail("Access to this channel is forbidden", 403);
+    if (access.channel.is_archived) return fail("This channel is archived and read-only", 409);
 
     const res = await query(
       `insert into messages (

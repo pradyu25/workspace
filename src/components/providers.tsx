@@ -18,14 +18,14 @@ export type ThemeMode = "light" | "dark" | "system";
 interface ThemeContextValue {
   theme: ThemeMode;
   resolvedTheme: "light" | "dark";
-  paletteName: "Obsidian Crimson" | "Graphite Sunshine";
+  paletteName: "Dark" | "Light";
   setTheme: (mode: ThemeMode) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
   theme: "dark",
   resolvedTheme: "dark",
-  paletteName: "Obsidian Crimson",
+  paletteName: "Dark",
   setTheme: () => {},
 });
 
@@ -117,7 +117,7 @@ export function Providers({ children }: { children: ReactNode }) {
     () => ({
       theme,
       resolvedTheme,
-      paletteName: resolvedTheme === "dark" ? "Obsidian Crimson" : "Graphite Sunshine",
+      paletteName: resolvedTheme === "dark" ? "Dark" : "Light",
       setTheme,
     }),
     [theme, resolvedTheme, setTheme]

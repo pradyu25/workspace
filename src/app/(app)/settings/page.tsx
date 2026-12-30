@@ -15,22 +15,22 @@ const PALETTES: Array<{
 }> = [
   {
     mode: "dark",
-    title: "Obsidian Crimson",
-    subtitle: "Obsidian black, metallic chrome silver, and surgical laser crimson.",
+    title: "Dark",
+    subtitle: "Low-glare dark workspace with crisp contrast.",
     icon: Moon,
     swatches: ["#070709", "#111216", "#a1a7b3", "#e11d48"],
   },
   {
     mode: "light",
-    title: "Graphite Sunshine",
-    subtitle: "Deep graphite rail, soft cloud white canvas, and sunshine yellow.",
+    title: "Light",
+    subtitle: "Clean light workspace for bright environments.",
     icon: Sun,
     swatches: ["#16181d", "#f6f7f9", "#ffffff", "#facc15"],
   },
   {
     mode: "system",
-    title: "Match System",
-    subtitle: "Automatically follows your operating system light or dark preference.",
+    title: "System",
+    subtitle: "Automatically follows your operating system appearance.",
     icon: Monitor,
     swatches: ["#070709", "#f6f7f9", "#e11d48", "#facc15"],
   },
@@ -44,18 +44,18 @@ export default function SettingsPage() {
       <PageHeader
         eyebrow="Preferences"
         title="Settings"
-        description="Switch between flagship palettes, manage privacy controls, and review account preferences."
+        description="Manage appearance, privacy controls, and account preferences."
       />
 
       <Card className="p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-[var(--text-main)]">Workspace Theme Palette</h2>
+            <h2 className="text-sm font-semibold text-[var(--text-main)]">Appearance</h2>
             <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              Active palette: <span className="font-medium text-[var(--text-main)]">{paletteName}</span>
+              Current mode: <span className="font-medium text-[var(--text-main)]">{paletteName}</span>
             </p>
           </div>
-          <Badge tone="primary">{theme === "system" ? "Auto" : paletteName}</Badge>
+          <Badge tone="primary">{theme === "system" ? "System" : paletteName}</Badge>
         </div>
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">

@@ -8,26 +8,21 @@ interface ThemeToggleProps {
   className?: string;
 }
 
-export function ThemeToggle({ compact = false, className = "" }: ThemeToggleProps) {
-  const { resolvedTheme, paletteName, setTheme } = useTheme();
+export function ThemeToggle({ className = "" }: ThemeToggleProps) {
+  const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
   const nextMode = isDark ? "light" : "dark";
-  const nextLabel = isDark ? "Graphite Sunshine" : "Obsidian Crimson";
+  const label = isDark ? "Switch to light mode" : "Switch to dark mode";
 
   return (
     <button
       type="button"
       onClick={() => setTheme(nextMode)}
-      aria-label={`Switch theme to ${nextLabel} (current: ${paletteName})`}
-      title={`Switch to ${nextLabel}`}
-      className={`inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-main)] transition-colors hover:border-[var(--border-chrome)] hover:bg-[var(--bg-subtle)] ${className}`}
+      aria-label={label}
+      title={label}
+      className={`inline-grid h-8.5 w-8.5 shrink-0 place-items-center rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-muted)] transition-colors hover:border-[var(--border-chrome)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)] ${className}`}
     >
-      {isDark ? (
-        <Sun className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-      ) : (
-        <Moon className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-      )}
-      {!compact && <span className="hidden sm:inline">{paletteName}</span>}
+      {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
     </button>
   );
 }

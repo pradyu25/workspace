@@ -38,7 +38,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
           }
         }
         const taskRes = await client.query(
-          `insert into tasks (organisation_id, project_id, title, description, priority, status, stage_key, created_by)
+          `insert into tasks (organisation_id, project_id, title, description, priority, status, stage_key, owner_id)
            values ($1,$2,$3,$4,$5,'todo','todo',$6) returning id`,
           [
             session.organisationId,
