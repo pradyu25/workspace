@@ -28,6 +28,8 @@ export function getPool(): Pool | null {
       max: Math.min(Math.max(Number(process.env.DATABASE_POOL_MAX ?? "10"), 1), 25),
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 10_000,
+      statement_timeout: Number(process.env.DATABASE_STATEMENT_TIMEOUT_MS ?? "15000"),
+      query_timeout: Number(process.env.DATABASE_QUERY_TIMEOUT_MS ?? "20000"),
     });
   }
 

@@ -33,6 +33,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  compress: true,
   poweredByHeader: false,
   turbopack: {
     rules: {

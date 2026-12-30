@@ -454,7 +454,13 @@ export default function FilesPage() {
         {preview && (
           preview.mime.startsWith("image/") ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={preview.url} alt={preview.name} className="max-h-[65vh] w-full rounded-lg object-contain" />
+            <img
+              src={preview.url}
+              alt={preview.name}
+              loading="lazy"
+              decoding="async"
+              className="max-h-[65vh] w-full rounded-lg object-contain"
+            />
           ) : preview.mime === "application/pdf" ? (
             <iframe title={preview.name} src={preview.url} className="h-[65vh] w-full rounded-lg border border-[var(--border-default)]" />
           ) : (

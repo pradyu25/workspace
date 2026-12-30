@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { DatabaseNotConfiguredError } from "@/lib/db";
 import { AuthError } from "@/lib/auth/session";
+import { logStructured, TimeoutError } from "@/lib/observability/logger";
 
 export interface PaginationParams {
   limit: number;
@@ -34,6 +35,10 @@ export function handleApiError(error: unknown) {
   if (error instanceof AuthError) {
     return fail(error.message, error.status);
   }
+  if (error instanceof TimeoutError) {
+    logStructured("warn", "api.timeout", { message: error.message });
+    return fail("Upstream request timed out. Please try again.", 504);
+  }
   if (error instanceof ZodError) {
     return fail("Validation failed", 400, error.flatten());
   }
@@ -42,6 +47,7 @@ export function handleApiError(error: unknown) {
     if (pgCode === "23505") return fail("A record with these unique details already exists", 409);
     if (pgCode === "23503") return fail("Referenced record does not exist", 400);
     if (pgCode === "22P02") return fail("Invalid identifier format", 400);
+    if (pgCode === "57014") return fail("Database query timed out. Please narrow your filter and retry.", 504);
     if (pgCode === "P0001") {
       return fail(error instanceof Error ? error.message : "Database rule violation", 400);
     }
@@ -57,7 +63,7 @@ export function handleApiError(error: unknown) {
     message.includes("couldn't be rendered statically") ||
     message.includes("During prerendering");
   if (!isPrerenderBailout) {
-    console.error("[api:error]", message);
+    logStructured("error", "api.unhandled_error", { message });
   }
   return fail("Unexpected server error", 500);
 }

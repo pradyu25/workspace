@@ -27,6 +27,8 @@ import {
   MessageSquare,
   Monitor,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Search,
   Settings,
@@ -370,8 +372,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         isMobile ? "w-64" : collapsed ? "w-[68px]" : "w-[236px]"
       )}
     >
-      <div className="flex h-14 items-center justify-between border-b border-[var(--sidebar-border)] px-3.5">
-        <Link href="/workspace" className="flex min-w-0 items-center gap-2.5">
+      <div
+        className={cn(
+          "flex border-b border-[var(--sidebar-border)]",
+          collapsed && !isMobile
+            ? "flex-col items-center gap-2 py-2.5 px-2"
+            : "h-14 items-center justify-between px-3.5"
+        )}
+      >
+        <Link href="/workspace" className="flex min-w-0 items-center gap-2.5" title="Peerup Collective">
           <BrandMark size={30} />
           {(!collapsed || isMobile) && (
             <span className="min-w-0">
@@ -392,7 +401,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             type="button"
             onClick={() => setMobileOpen(false)}
             aria-label="Close navigation menu"
-            className="rounded-lg p-1.5 text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)]"
+            className="rounded-lg p-1.5 text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
@@ -401,9 +410,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             type="button"
             onClick={toggleSidebar}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="rounded-lg p-1 text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white"
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-white/10 text-[var(--text-sidebar-muted)] transition-colors hover:border-white/25 hover:bg-[var(--bg-sidebar-hover)] hover:text-white"
           >
-            {collapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
+            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </button>
         )}
       </div>
@@ -530,6 +540,20 @@ export function AppShell({ children }: { children: ReactNode }) {
             className="grid h-8.5 w-8.5 place-items-center rounded-lg border border-[var(--border-default)] text-[var(--text-main)] lg:hidden"
           >
             <Menu className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="hidden h-8.5 w-8.5 shrink-0 place-items-center rounded-lg border border-[var(--border-default)] text-[var(--text-muted)] transition-colors hover:border-[var(--border-chrome)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)] lg:grid"
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="h-4 w-4" />
+            ) : (
+              <PanelLeftClose className="h-4 w-4" />
+            )}
           </button>
 
           <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-2 text-xs text-[var(--text-subtle)] sm:flex">

@@ -14,7 +14,11 @@ export async function createServerSupabaseClient() {
       setAll(cookiesToSet) {
         try {
           for (const { name, value, options } of cookiesToSet) {
-            cookieStore.set(name, value, options);
+            cookieStore.set(name, value, {
+              ...options,
+              sameSite: options?.sameSite ?? "lax",
+              secure: process.env.NODE_ENV === "production" ? true : options?.secure,
+            });
           }
         } catch {
           // Called from a Server Component where setting cookies is disallowed; proxy refreshes sessions.
