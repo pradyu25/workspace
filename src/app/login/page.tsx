@@ -25,7 +25,7 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = safeNext(searchParams.get("next"));
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => searchParams.get("email") ?? "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(() => {
@@ -35,7 +35,11 @@ function LoginForm() {
     }
     return "";
   });
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(() =>
+    searchParams.get("invited") === "1"
+      ? "Invitation accepted and password created. Sign in below with your email and password."
+      : ""
+  );
   const [busy, setBusy] = useState(false);
 
   const authConfigured = Boolean(

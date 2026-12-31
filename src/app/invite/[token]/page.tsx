@@ -1,11 +1,21 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { FormEvent, Suspense, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, CheckCircle2, Clock, MailCheck, ShieldX, UserPlus } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Eye,
+  EyeOff,
+  Lock,
+  MailCheck,
+  ShieldX,
+} from "lucide-react";
 import { motion } from "motion/react";
-import { Badge, BrandMark, Button } from "@/components/ui/primitives";
+import { Badge, BrandMark, Button, Input } from "@/components/ui/primitives";
 import {
   AmbientMeshBackdrop,
   BorderBeam,
@@ -29,6 +39,16 @@ interface InvitePreview {
   currentEmail: string | null;
 }
 
+function passwordStrength(pw: string): { score: number; label: string } {
+  let score = 0;
+  if (pw.length >= 10) score += 1;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score += 1;
+  if (/\d/.test(pw)) score += 1;
+  if (/[^A-Za-z0-9]/.test(pw)) score += 1;
+  const labels = ["Too short", "Weak", "Fair", "Strong", "Excellent"];
+  return { score, label: labels[score] };
+}
+
 function AcceptInviteContent() {
   const params = useParams<{ token: string }>();
   const router = useRouter();
@@ -38,6 +58,15 @@ function AcceptInviteContent() {
   const [busy, setBusy] = useState(false);
   const [acceptedMsg, setAcceptedMsg] = useState("");
   const [acceptError, setAcceptError] = useState("");
+
+  // New-user onboarding fields (signed-out invitees create a password directly)
+  const [displayName, setDisplayName] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+
+  const strength = passwordStrength(password);
 
   useEffect(() => {
     let active = true;
@@ -59,7 +88,7 @@ function AcceptInviteContent() {
     };
   }, [params.token]);
 
-  async function accept() {
+  async function acceptExistingSession() {
     setBusy(true);
     setAcceptError("");
     try {
@@ -71,9 +100,57 @@ function AcceptInviteContent() {
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "Unable to accept invitation");
       setAcceptedMsg(`Welcome to ${preview?.organisationName ?? "the workspace"}! Redirecting...`);
-      window.setTimeout(() => router.replace("/workspace"), 1000);
+      window.setTimeout(() => router.replace("/workspace"), 900);
     } catch (err) {
       setAcceptError(err instanceof Error ? err.message : "Unable to accept invitation");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onboardWithPassword(event: FormEvent) {
+    event.preventDefault();
+    setAcceptError("");
+    setAcceptedMsg("");
+
+    if (displayName.trim().length < 2) {
+      setAcceptError("Please enter your full name.");
+      return;
+    }
+    if (password.length < 10) {
+      setAcceptError("Password must be at least 10 characters long.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setAcceptError("Passwords do not match. Please re-enter them.");
+      return;
+    }
+    if (!termsAccepted) {
+      setAcceptError("Please accept the Terms and Conditions and acknowledge the Privacy Policy.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const res = await fetch("/api/invitations/onboard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: params.token,
+          displayName: displayName.trim(),
+          password,
+          termsAccepted: true,
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? "Unable to complete invitation setup");
+      const invitedEmail = body.data?.email ?? "";
+      setAcceptedMsg("Password created and invitation accepted! Taking you to sign in...");
+      window.setTimeout(() => {
+        router.replace(`/login?invited=1&email=${encodeURIComponent(invitedEmail)}`);
+      }, 950);
+    } catch (err) {
+      setAcceptError(err instanceof Error ? err.message : "Unable to complete invitation setup");
     } finally {
       setBusy(false);
     }
@@ -113,112 +190,212 @@ function AcceptInviteContent() {
             <ThemeToggle compact />
           </div>
 
-        {loading ? (
-          <div className="space-y-3 py-6">
-            <div className="h-6 w-2/3 animate-pulse rounded bg-[var(--bg-subtle)]" />
-            <div className="h-4 w-full animate-pulse rounded bg-[var(--bg-subtle)]" />
-            <div className="h-10 w-full animate-pulse rounded-lg bg-[var(--bg-subtle)]" />
-          </div>
-        ) : loadError || !preview ? (
-          <div className="py-4 text-center">
-            <span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-[var(--danger-soft)] text-[var(--danger)]">
-              <ShieldX className="h-5 w-5" />
-            </span>
-            <h1 className="mt-4 text-lg font-semibold">Invitation unavailable</h1>
-            <p className="mt-1.5 text-sm text-[var(--text-muted)]">
-              {loadError || "This link could not be found."}
-            </p>
-            <Link href="/login" className="mt-6 inline-block w-full">
-              <Button className="w-full" variant="secondary">Go to sign in</Button>
-            </Link>
-          </div>
-        ) : preview.status !== "valid" ? (
-          <div className="py-4 text-center">
-            <span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-[var(--warning-soft)] text-[var(--warning)]">
-              {preview.status === "accepted" ? <CheckCircle2 className="h-5 w-5" /> : <Clock className="h-5 w-5" />}
-            </span>
-            <h1 className="mt-4 text-lg font-semibold capitalize">Invitation {preview.status}</h1>
-            <p className="mt-1.5 text-sm text-[var(--text-muted)]">
-              {preview.status === "accepted"
-                ? `This invite to ${preview.organisationName} has already been used.`
-                : preview.status === "revoked"
-                ? `This invite to ${preview.organisationName} was revoked by an administrator.`
-                : `This invite to ${preview.organisationName} expired on ${new Date(preview.expiresAt).toLocaleDateString()}.`}
-            </p>
-            <Link href="/login" className="mt-6 inline-block w-full">
-              <Button className="w-full">{preview.status === "accepted" ? "Sign in to workspace" : "Back to sign in"}</Button>
-            </Link>
-          </div>
-        ) : (
-          <div>
-            <div className="mb-1">
-              <MagicShimmerPill>Workspace Invitation</MagicShimmerPill>
+          {loading ? (
+            <div className="space-y-3 py-6">
+              <div className="h-6 w-2/3 animate-pulse rounded bg-[var(--bg-subtle)]" />
+              <div className="h-4 w-full animate-pulse rounded bg-[var(--bg-subtle)]" />
+              <div className="h-10 w-full animate-pulse rounded-lg bg-[var(--bg-subtle)]" />
             </div>
-            <Badge tone="neutral" className="sr-only">Workspace Invitation</Badge>
-            <h1 className="mt-3 text-2xl font-semibold leading-tight tracking-[-0.025em]">
-              Join {preview.organisationName}
-            </h1>
-            <p className="mt-2 text-sm leading-6 text-[var(--text-muted)]">
-              You have been invited as{" "}
-              <span className="font-semibold text-[var(--text-main)]">{roleLabel}</span>.
-            </p>
-
-            <div className="mt-5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-app)]/75 p-3.5 text-xs backdrop-blur-sm">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[var(--text-subtle)]">
-                  <MailCheck className="h-3.5 w-3.5" /> Bound email
-                </span>
-                <span className="font-mono font-medium text-[var(--text-main)]">{preview.maskedEmail}</span>
-              </div>
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[var(--text-subtle)]">
-                  <Clock className="h-3.5 w-3.5" /> Expires
-                </span>
-                <span className="font-mono text-[var(--text-muted)]">
-                  {new Date(preview.expiresAt).toLocaleDateString()}
-                </span>
-              </div>
+          ) : loadError || !preview ? (
+            <div className="py-4 text-center">
+              <span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-[var(--danger-soft)] text-[var(--danger)]">
+                <ShieldX className="h-5 w-5" />
+              </span>
+              <h1 className="mt-4 text-lg font-semibold">Invitation unavailable</h1>
+              <p className="mt-1.5 text-sm text-[var(--text-muted)]">
+                {loadError || "This link could not be found."}
+              </p>
+              <Link href="/login" className="mt-6 inline-block w-full">
+                <Button className="w-full" variant="secondary">Go to sign in</Button>
+              </Link>
             </div>
-
-            {acceptedMsg && (
-              <p role="status" className="mt-4 rounded-lg border border-[var(--success)]/25 bg-[var(--success-soft)] p-3 text-xs text-[var(--success)]">
-                {acceptedMsg}
+          ) : preview.status !== "valid" ? (
+            <div className="py-4 text-center">
+              <span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-[var(--warning-soft)] text-[var(--warning)]">
+                {preview.status === "accepted" ? <CheckCircle2 className="h-5 w-5" /> : <Clock className="h-5 w-5" />}
+              </span>
+              <h1 className="mt-4 text-lg font-semibold capitalize">Invitation {preview.status}</h1>
+              <p className="mt-1.5 text-sm text-[var(--text-muted)]">
+                {preview.status === "accepted"
+                  ? `This invite to ${preview.organisationName} has already been used.`
+                  : preview.status === "revoked"
+                  ? `This invite to ${preview.organisationName} was revoked by an administrator.`
+                  : `This invite to ${preview.organisationName} expired on ${new Date(preview.expiresAt).toLocaleDateString()}.`}
               </p>
-            )}
-            {acceptError && (
-              <p role="alert" className="mt-4 rounded-lg border border-[var(--danger)]/25 bg-[var(--danger-soft)] p-3 text-xs text-[var(--danger)]">
-                {acceptError}
+              <Link href="/login" className="mt-6 inline-block w-full">
+                <Button className="w-full">
+                  {preview.status === "accepted" ? "Sign in to workspace" : "Back to sign in"}
+                </Button>
+              </Link>
+            </div>
+          ) : (
+            <div>
+              <div className="mb-1">
+                <MagicShimmerPill>Workspace Invitation</MagicShimmerPill>
+              </div>
+              <Badge tone="neutral" className="sr-only">Workspace Invitation</Badge>
+              <h1 className="mt-3 text-2xl font-semibold leading-tight tracking-[-0.025em]">
+                Join {preview.organisationName}
+              </h1>
+              <p className="mt-1.5 text-sm leading-6 text-[var(--text-muted)]">
+                Invited as <span className="font-semibold text-[var(--text-main)]">{roleLabel}</span>.
               </p>
-            )}
 
-            <div className="mt-6 space-y-2.5">
+              <div className="mt-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-app)]/75 p-3.5 text-xs backdrop-blur-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[var(--text-subtle)]">
+                    <MailCheck className="h-3.5 w-3.5" /> Bound email
+                  </span>
+                  <span className="font-mono font-medium text-[var(--text-main)]">{preview.maskedEmail}</span>
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[var(--text-subtle)]">
+                    <Clock className="h-3.5 w-3.5" /> Expires
+                  </span>
+                  <span className="font-mono text-[var(--text-muted)]">
+                    {new Date(preview.expiresAt).toLocaleDateString()}
+                  </span>
+                </div>
+              </div>
+
+              {acceptedMsg && (
+                <p role="status" className="mt-4 rounded-lg border border-[var(--success)]/25 bg-[var(--success-soft)] p-3 text-xs text-[var(--success)]">
+                  {acceptedMsg}
+                </p>
+              )}
+              {acceptError && (
+                <p role="alert" className="mt-4 rounded-lg border border-[var(--danger)]/25 bg-[var(--danger-soft)] p-3 text-xs text-[var(--danger)]">
+                  {acceptError}
+                </p>
+              )}
+
               {!preview.signedIn ? (
-                <>
-                  <Link href={`/login?next=${nextParam}`} className="block">
-                    <Button size="lg" className="w-full">
-                      Sign in to accept
-                      <ArrowRight className="h-4 w-4" />
-                    </Button>
-                  </Link>
-                  <Link href={`/signup?next=${nextParam}`} className="block">
-                    <Button size="lg" variant="secondary" className="w-full">
-                      <UserPlus className="h-4 w-4" />
-                      Create account to join
-                    </Button>
-                  </Link>
-                </>
+                <form onSubmit={onboardWithPassword} className="mt-5 space-y-3.5">
+                  <div>
+                    <label htmlFor="invite-name" className="block text-xs font-medium text-[var(--text-main)]">
+                      Full name
+                    </label>
+                    <Input
+                      id="invite-name"
+                      required
+                      minLength={2}
+                      placeholder="Your full name"
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="invite-password" className="block text-xs font-medium text-[var(--text-main)]">
+                      Create password
+                    </label>
+                    <div className="relative mt-1">
+                      <Input
+                        id="invite-password"
+                        type={showPassword ? "text" : "password"}
+                        autoComplete="new-password"
+                        required
+                        minLength={10}
+                        placeholder="At least 10 characters"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className="pr-10"
+                      />
+                      <button
+                        type="button"
+                        aria-label={showPassword ? "Hide password" : "Show password"}
+                        onClick={() => setShowPassword((v) => !v)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[var(--text-subtle)] hover:text-[var(--text-main)]"
+                      >
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    <div className="mt-1.5 flex items-center justify-between gap-2">
+                      <div className="flex flex-1 gap-1">
+                        {[1, 2, 3, 4].map((level) => (
+                          <span
+                            key={level}
+                            className="h-1 flex-1 rounded-full transition-colors"
+                            style={{
+                              background:
+                                password.length > 0 && strength.score >= level
+                                  ? strength.score >= 3
+                                    ? "var(--success)"
+                                    : "var(--warning)"
+                                  : "var(--border-default)",
+                            }}
+                          />
+                        ))}
+                      </div>
+                      <span className="font-mono text-[10px] text-[var(--text-subtle)]">
+                        {password.length > 0 ? strength.label : "Min 10 chars"}
+                      </span>
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="invite-confirm" className="block text-xs font-medium text-[var(--text-main)]">
+                      Confirm password
+                    </label>
+                    <Input
+                      id="invite-confirm"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      required
+                      minLength={10}
+                      placeholder="Re-enter password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className="mt-1"
+                    />
+                  </div>
+                  <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)]/40 p-3 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={termsAccepted}
+                      onChange={(e) => setTermsAccepted(e.target.checked)}
+                      required
+                      className="mt-0.5 h-4 w-4 rounded accent-[var(--primary)]"
+                    />
+                    <span className="text-[var(--text-muted)]">
+                      I accept the{" "}
+                      <Link href="/legal/terms-and-conditions" className="font-semibold text-[var(--primary-ink)] underline">
+                        Terms
+                      </Link>{" "}
+                      and acknowledge the{" "}
+                      <Link href="/legal/privacy-policy" className="font-semibold text-[var(--primary-ink)] underline">
+                        Privacy Policy
+                      </Link>
+                      .
+                    </span>
+                  </label>
+                  <Button type="submit" size="lg" className="w-full" disabled={busy || Boolean(acceptedMsg)}>
+                    <Lock className="h-4 w-4" />
+                    {busy ? "Setting up account..." : "Accept & create password"}
+                  </Button>
+                  <p className="pt-1 text-center text-xs text-[var(--text-muted)]">
+                    Already have an account?{" "}
+                    <Link href={`/login?next=${nextParam}`} className="font-semibold text-[var(--primary-ink)] hover:underline">
+                      Sign in to accept →
+                    </Link>
+                  </p>
+                </form>
               ) : preview.emailMatches ? (
-                <>
+                <div className="mt-6 space-y-2.5">
                   <p className="text-center text-xs text-[var(--text-subtle)]">
                     Signed in as <span className="font-medium text-[var(--text-main)]">{preview.currentEmail}</span>
                   </p>
-                  <Button size="lg" className="w-full" onClick={() => void accept()} disabled={busy || Boolean(acceptedMsg)}>
+                  <Button
+                    size="lg"
+                    className="w-full"
+                    onClick={() => void acceptExistingSession()}
+                    disabled={busy || Boolean(acceptedMsg)}
+                  >
                     {busy ? "Joining workspace..." : "Accept & enter workspace"}
                     <ArrowRight className="h-4 w-4" />
                   </Button>
-                </>
+                </div>
               ) : (
-                <>
+                <div className="mt-6 space-y-2.5">
                   <div className="flex items-start gap-2 rounded-lg border border-[var(--warning)]/30 bg-[var(--warning-soft)] p-3 text-xs text-[var(--warning)]">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>
@@ -229,11 +406,10 @@ function AcceptInviteContent() {
                   <Button size="lg" variant="secondary" className="w-full" onClick={() => void switchAccount()}>
                     Switch account
                   </Button>
-                </>
+                </div>
               )}
             </div>
-          </div>
-        )}
+          )}
         </GlassPanel>
       </TiltCard3D>
     </motion.div>
