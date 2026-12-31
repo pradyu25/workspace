@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
-import { FolderKanban, LayoutGrid, List, Plus, Search, X } from "lucide-react";
+import { FolderKanban, LayoutGrid, List, Orbit, Plus, Search, X } from "lucide-react";
 import {
   Badge,
   Button,
@@ -17,6 +17,7 @@ import {
   SkeletonGrid,
   Textarea,
 } from "@/components/ui/primitives";
+import { ProjectGraph3D } from "@/components/projects/project-graph-3d";
 import { useToast } from "@/components/providers";
 import type { ScheduleHealth } from "@/lib/domain/deadlines";
 
@@ -38,7 +39,7 @@ export default function ProjectsPage() {
   const [projects, setProjects] = useState<ProjectRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [view, setView] = useState<"grid" | "table">("grid");
+  const [view, setView] = useState<"grid" | "table" | "graph">("grid");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [priorityFilter, setPriorityFilter] = useState("all");
@@ -156,6 +157,16 @@ export default function ProjectsPage() {
               >
                 <List className="h-4 w-4" />
               </button>
+              <button
+                type="button"
+                aria-label="3D Constellation Map view"
+                title="3D Map"
+                aria-pressed={view === "graph"}
+                onClick={() => setView("graph")}
+                className={`rounded-md p-1.5 ${view === "graph" ? "bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "text-[var(--text-subtle)]"}`}
+              >
+                <Orbit className="h-4 w-4" />
+              </button>
             </div>
             <Button size="sm" onClick={() => setCreateOpen(true)}>
               <Plus className="h-3.5 w-3.5" />
@@ -226,6 +237,8 @@ export default function ProjectsPage() {
             action={projects.length === 0 ? <Button onClick={() => setCreateOpen(true)}>Create project</Button> : undefined}
           />
         </Card>
+      ) : view === "graph" ? (
+        <ProjectGraph3D projects={filtered} />
       ) : view === "grid" ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((p) => (

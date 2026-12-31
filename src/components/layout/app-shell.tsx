@@ -37,6 +37,8 @@ import {
   Sun,
   Target,
   Users,
+  Volume2,
+  VolumeX,
   Workflow,
   X,
   Zap,
@@ -44,7 +46,12 @@ import {
 import { BrandMark, Button, Input, Modal } from "@/components/ui/primitives";
 import { AmbientMeshBackdrop } from "@/components/ui/magic-ui";
 import { ThreeScene } from "@/components/ui/three-scene";
+import { LivePresence } from "@/components/layout/live-presence";
+import { WorkspaceTabs } from "@/components/layout/workspace-tabs";
+import { QuickCaptureModal } from "@/components/layout/quick-capture";
+import { WelcomeTourModal } from "@/components/layout/welcome-tour";
 import { useTheme } from "@/components/providers";
+import { isSoundEnabled, playUiSound, setSoundEnabled } from "@/lib/ui/sound";
 import { cn, getInitials } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 
@@ -130,6 +137,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
+  const [soundOn, setSoundOn] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchResults | null>(null);
@@ -149,6 +158,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       const saved = window.localStorage.getItem("peerup-sidebar-collapsed");
       if (saved === "true") {
         window.requestAnimationFrame(() => setCollapsed(true));
+      }
+      if (isSoundEnabled()) {
+        window.requestAnimationFrame(() => setSoundOn(true));
       }
     } catch {
       // Ignore storage errors
@@ -211,11 +223,15 @@ export function AppShell({ children }: { children: ReactNode }) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setCommandOpen((open) => !open);
+      } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "j") {
+        event.preventDefault();
+        setQuickCaptureOpen((open) => !open);
       } else if (event.key === "?" && !isEditable) {
         event.preventDefault();
         setShortcutsOpen((open) => !open);
       } else if (event.key === "Escape") {
         setCommandOpen(false);
+        setQuickCaptureOpen(false);
         setShortcutsOpen(false);
         setQuickCreateOpen(false);
         setNotifOpen(false);
@@ -621,6 +637,33 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
           </div>
 
+          <LivePresence orgId={me?.activeOrganisationId} user={me?.user} pathname={pathname} />
+
+          <button
+            type="button"
+            onClick={() => setQuickCaptureOpen(true)}
+            aria-label="Quick capture (Ctrl/Cmd + J)"
+            title="Quick capture (Ctrl/Cmd + J)"
+            className="hidden h-8.5 w-8.5 place-items-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)] sm:grid"
+          >
+            <Zap className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const next = !soundOn;
+              setSoundOn(next);
+              setSoundEnabled(next);
+              if (next) playUiSound("toggle");
+            }}
+            aria-label={soundOn ? "Mute UI sound cues" : "Enable UI sound cues"}
+            title={soundOn ? "UI sounds: On" : "UI sounds: Off"}
+            className="hidden h-8.5 w-8.5 place-items-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)] md:grid"
+          >
+            {soundOn ? <Volume2 className="h-4 w-4 text-[var(--primary-ink)]" /> : <VolumeX className="h-4 w-4" />}
+          </button>
+
           <button
             type="button"
             onClick={() => setShortcutsOpen(true)}
@@ -706,6 +749,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
+        <WorkspaceTabs />
+
         <main id="main-content" className="min-w-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-[1440px]">{children}</div>
         </main>
@@ -789,6 +834,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <dl className="space-y-2.5 text-sm">
           {[
             ["Ctrl / Cmd + K", "Open live search & command palette"],
+            ["Ctrl / Cmd + J", "Open Quick Capture (task or note)"],
             ["↑ / ↓ / Enter", "Navigate & run palette actions"],
             ["?", "Toggle keyboard shortcuts guide"],
             ["Esc", "Close active modal, drawer, or menu"],
@@ -802,6 +848,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           ))}
         </dl>
       </Modal>
+
+      <QuickCaptureModal open={quickCaptureOpen} onClose={() => setQuickCaptureOpen(false)} />
+      <WelcomeTourModal userId={me?.user?.id} displayName={me?.user?.displayName} />
     </div>
   );
 }

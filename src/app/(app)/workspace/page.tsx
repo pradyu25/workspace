@@ -24,6 +24,7 @@ import {
   SkeletonGrid,
 } from "@/components/ui/primitives";
 import { ScheduleHealthChart } from "@/components/charts/dashboard-charts";
+import { FocusTimerWidget } from "@/components/dashboard/focus-timer-widget";
 import { NumberOdometer, TextDecode } from "@/components/ui/motion-primitives";
 import {
   AnimatedBeamDivider,
@@ -371,8 +372,10 @@ export default function DashboardPage() {
               </Card>
             </div>
 
-            {/* Right Rail: Quick Launch + Activity */}
+            {/* Right Rail: Focus Timer + Quick Launch + Activity */}
             <div className="space-y-4">
+              <FocusTimerWidget />
+
               <Card className="p-5">
                 <h2 className="mb-3 text-sm font-semibold text-[var(--text-main)]">Quick launch</h2>
                 <div className="grid grid-cols-2 gap-2 text-xs">
