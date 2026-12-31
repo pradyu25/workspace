@@ -124,6 +124,8 @@ export default function TeamPage() {
 
   // Edit Member modal
   const [editingMember, setEditingMember] = useState<MemberRow | null>(null);
+  const [memberDisplayName, setMemberDisplayName] = useState("");
+  const [memberJobTitle, setMemberJobTitle] = useState("");
   const [memberRole, setMemberRole] = useState("team_member");
   const [memberStatus, setMemberStatus] = useState<"active" | "suspended" | "deactivated">("active");
   const [memberCapacity, setMemberCapacity] = useState("40");
@@ -433,6 +435,8 @@ export default function TeamPage() {
 
   function openEditMember(m: MemberRow) {
     setEditingMember(m);
+    setMemberDisplayName(m.display_name ?? "");
+    setMemberJobTitle(m.job_title ?? "");
     setMemberRole(m.role);
     setMemberStatus(
       m.status === "suspended" || m.status === "deactivated" ? m.status : "active"
@@ -443,6 +447,10 @@ export default function TeamPage() {
   async function saveMember(e: FormEvent) {
     e.preventDefault();
     if (!orgId || !editingMember || savingMember) return;
+    if (memberDisplayName.trim() && memberDisplayName.trim().length < 2) {
+      notify("Invalid name", "Display name must be at least 2 characters.", "error");
+      return;
+    }
     const cap = Number(memberCapacity);
     if (!Number.isFinite(cap) || cap < 0 || cap > 80) {
       notify("Invalid capacity", "Weekly capacity must be between 0 and 80 hours.", "error");
@@ -455,6 +463,8 @@ export default function TeamPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           userId: editingMember.user_id,
+          displayName: memberDisplayName.trim() || undefined,
+          jobTitle: memberJobTitle.trim() || null,
           role: memberRole,
           status: memberStatus,
           weeklyCapacityHours: cap,
@@ -465,8 +475,9 @@ export default function TeamPage() {
         notify("Member update failed", body.error ?? "Permission denied", "error");
         return;
       }
-      notify("Member updated", editingMember.display_name || editingMember.email || "Member", "success");
+      notify("Member updated", memberDisplayName.trim() || editingMember.display_name || editingMember.email || "Member", "success");
       setEditingMember(null);
+      window.dispatchEvent(new Event("peerup-me-updated"));
       void loadAll();
     } finally {
       setSavingMember(false);
@@ -1188,9 +1199,35 @@ export default function TeamPage() {
         open={Boolean(editingMember)}
         onClose={() => setEditingMember(null)}
         title={`Edit ${editingMember?.display_name || editingMember?.email || "member"}`}
-        description="Update organisation role, membership status, and weekly capacity hours."
+        description="Update display name, job title, role, membership status, and weekly capacity hours."
       >
         <form onSubmit={saveMember} className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="member-display-name" className="block text-sm font-medium">
+                Display name
+              </label>
+              <Input
+                id="member-display-name"
+                value={memberDisplayName}
+                onChange={(e) => setMemberDisplayName(e.target.value)}
+                placeholder="Member full name"
+                className="mt-1"
+              />
+            </div>
+            <div>
+              <label htmlFor="member-job-title" className="block text-sm font-medium">
+                Job title
+              </label>
+              <Input
+                id="member-job-title"
+                value={memberJobTitle}
+                onChange={(e) => setMemberJobTitle(e.target.value)}
+                placeholder="e.g. Designer"
+                className="mt-1"
+              />
+            </div>
+          </div>
           <div>
             <label htmlFor="member-role" className="block text-sm font-medium">
               Role

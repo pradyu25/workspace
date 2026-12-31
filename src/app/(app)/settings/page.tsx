@@ -1,9 +1,11 @@
 "use client";
 
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Monitor, Moon, ShieldCheck, Sun } from "lucide-react";
-import { useTheme, type ThemeMode } from "@/components/providers";
-import { Badge, Card, PageHeader } from "@/components/ui/primitives";
+import { Building2, Check, Monitor, Moon, Save, ShieldCheck, Sun, User } from "lucide-react";
+import { useTheme, useToast, type ThemeMode } from "@/components/providers";
+import { Badge, Button, Card, Input, PageHeader } from "@/components/ui/primitives";
+import { playUiSound } from "@/lib/ui/sound";
 import { cn } from "@/lib/utils";
 
 const PALETTES: Array<{
@@ -38,14 +40,194 @@ const PALETTES: Array<{
 
 export default function SettingsPage() {
   const { theme, paletteName, setTheme } = useTheme();
+  const { notify } = useToast();
+
+  // Own profile state
+  const [displayName, setDisplayName] = useState("");
+  const [jobTitle, setJobTitle] = useState("");
+  const [email, setEmail] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // Organisation rename state (visible to admins with org.manage)
+  const [orgId, setOrgId] = useState<string | null>(null);
+  const [orgName, setOrgName] = useState("");
+  const [canManageOrg, setCanManageOrg] = useState(false);
+  const [savingOrg, setSavingOrg] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !json?.data) return;
+        const d = json.data;
+        setDisplayName(d.user?.displayName ?? "");
+        setJobTitle(d.user?.jobTitle ?? "");
+        setEmail(d.user?.email ?? "");
+        const activeId = d.activeOrganisationId as string | null;
+        setOrgId(activeId);
+        const perms = (d.permissions ?? []) as string[];
+        setCanManageOrg(perms.includes("org.manage") || d.activeRole === "owner" || d.activeRole === "org_admin");
+        const activeOrg = (d.organisations ?? []).find((o: { id: string; name: string }) => o.id === activeId);
+        setOrgName(activeOrg?.name ?? "");
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function saveProfile(e: FormEvent) {
+    e.preventDefault();
+    if (displayName.trim().length < 2) {
+      notify("Invalid name", "Display name must be at least 2 characters.", "error");
+      return;
+    }
+    setSavingProfile(true);
+    try {
+      const res = await fetch("/api/auth/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          displayName: displayName.trim(),
+          jobTitle: jobTitle.trim() || null,
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? "Unable to update profile");
+      playUiSound("success");
+      notify("Profile updated", "Your display name has been saved across the workspace.", "success");
+      window.dispatchEvent(new Event("peerup-me-updated"));
+    } catch (err) {
+      notify("Update failed", err instanceof Error ? err.message : "Error", "error");
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function saveOrgName(e: FormEvent) {
+    e.preventDefault();
+    if (!orgId || orgName.trim().length < 2) {
+      notify("Invalid name", "Organisation name must be at least 2 characters.", "error");
+      return;
+    }
+    setSavingOrg(true);
+    try {
+      const res = await fetch(`/api/organisations/${orgId}/settings`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: orgName.trim() }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? "Unable to rename organisation");
+      playUiSound("success");
+      notify("Organisation renamed", `Workspace is now named "${orgName.trim()}".`, "success");
+      window.dispatchEvent(new Event("peerup-me-updated"));
+    } catch (err) {
+      notify("Rename failed", err instanceof Error ? err.message : "Error", "error");
+    } finally {
+      setSavingOrg(false);
+    }
+  }
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Preferences"
         title="Settings"
-        description="Manage appearance, privacy controls, and account preferences."
+        description="Manage your profile name, workspace name, appearance, privacy controls, and account security."
       />
+
+      {/* Self-service Profile & Name */}
+      <Card className="p-6">
+        <div className="mb-4 flex items-center gap-2.5">
+          <span className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--bg-subtle)] text-[var(--primary-ink)]">
+            <User className="h-4 w-4" />
+          </span>
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--text-main)]">Your profile &amp; name</h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              Change how your name appears in projects, messages, approvals, and live presence.
+            </p>
+          </div>
+        </div>
+        <form onSubmit={saveProfile} className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div>
+            <label htmlFor="self-display-name" className="block text-xs font-medium text-[var(--text-main)]">
+              Display name
+            </label>
+            <Input
+              id="self-display-name"
+              required
+              minLength={2}
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              placeholder="Your full name"
+              className="mt-1.5"
+            />
+          </div>
+          <div>
+            <label htmlFor="self-job-title" className="block text-xs font-medium text-[var(--text-main)]">
+              Job title (optional)
+            </label>
+            <Input
+              id="self-job-title"
+              value={jobTitle}
+              onChange={(e) => setJobTitle(e.target.value)}
+              placeholder="e.g. Product Lead"
+              className="mt-1.5"
+            />
+          </div>
+          <div>
+            <label htmlFor="self-email" className="block text-xs font-medium text-[var(--text-main)]">
+              Email (read-only)
+            </label>
+            <Input id="self-email" value={email} disabled className="mt-1.5 opacity-70" />
+          </div>
+          <div className="flex justify-end sm:col-span-3">
+            <Button type="submit" size="sm" disabled={savingProfile}>
+              <Save className="h-3.5 w-3.5" />
+              {savingProfile ? "Saving..." : "Save profile"}
+            </Button>
+          </div>
+        </form>
+      </Card>
+
+      {/* Admin Organisation Rename */}
+      {canManageOrg && orgId && (
+        <Card className="p-6">
+          <div className="mb-4 flex items-center gap-2.5">
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--bg-subtle)] text-[var(--primary-ink)]">
+              <Building2 className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 className="text-sm font-semibold text-[var(--text-main)]">Organisation name</h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                Rename your workspace across navigation, invitations, and shared snapshots.
+              </p>
+            </div>
+          </div>
+          <form onSubmit={saveOrgName} className="flex flex-wrap items-end gap-3">
+            <div className="min-w-[240px] flex-1">
+              <label htmlFor="org-name-input" className="block text-xs font-medium text-[var(--text-main)]">
+                Workspace / organisation name
+              </label>
+              <Input
+                id="org-name-input"
+                required
+                minLength={2}
+                value={orgName}
+                onChange={(e) => setOrgName(e.target.value)}
+                className="mt-1.5"
+              />
+            </div>
+            <Button type="submit" size="sm" disabled={savingOrg}>
+              <Save className="h-3.5 w-3.5" />
+              {savingOrg ? "Saving..." : "Rename workspace"}
+            </Button>
+          </form>
+        </Card>
+      )}
 
       <Card className="p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -112,7 +294,7 @@ export default function SettingsPage() {
               <ShieldCheck className="h-4 w-4" />
             </span>
             <div>
-              <h2 className="text-sm font-semibold text-[var(--text-main)]">Privacy & Consent Center</h2>
+              <h2 className="text-sm font-semibold text-[var(--text-main)]">Privacy &amp; Consent Center</h2>
               <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
                 Control optional first-party analytics, review active policies, or submit data requests.
               </p>
@@ -127,7 +309,7 @@ export default function SettingsPage() {
         </Card>
 
         <Card className="p-6">
-          <h2 className="text-sm font-semibold text-[var(--text-main)]">Password & Recovery</h2>
+          <h2 className="text-sm font-semibold text-[var(--text-main)]">Password &amp; Recovery</h2>
           <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
             Update your account password securely at any time using a verified recovery session.
           </p>

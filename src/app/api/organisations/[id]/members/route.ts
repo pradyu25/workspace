@@ -4,9 +4,12 @@ import { requireOrgPermission } from "@/lib/auth/session";
 import { query, withTransaction } from "@/lib/db";
 import { BUILT_IN_ROLES, canAssignRole } from "@/lib/auth/permissions";
 import { recordAuditEvent } from "@/lib/repositories/audit";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const updateMemberSchema = z.object({
   userId: z.string().uuid(),
+  displayName: z.string().trim().min(2, "Name must be at least 2 characters").max(120).optional(),
+  jobTitle: z.string().trim().max(120).optional().nullable(),
   role: z.enum(BUILT_IN_ROLES).optional(),
   status: z.enum(["active", "suspended", "deactivated"]).optional(),
   weeklyCapacityHours: z.number().min(0).max(80).optional(),
@@ -101,10 +104,39 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         ]
       );
 
-      return { prev, updated: updated.rows[0] };
+      let updatedProfile: { display_name: string | null; job_title: string | null } | null = null;
+      if (parsed.displayName !== undefined || parsed.jobTitle !== undefined) {
+        const profRes = await client.query<{ display_name: string | null; job_title: string | null }>(
+          `update profiles set
+             display_name = coalesce($2, display_name),
+             job_title = case when $3::boolean then $4 else job_title end
+           where id = $1
+           returning display_name, job_title`,
+          [
+            parsed.userId,
+            parsed.displayName ?? null,
+            parsed.jobTitle !== undefined,
+            parsed.jobTitle ?? null,
+          ]
+        );
+        updatedProfile = profRes.rows[0] ?? null;
+      }
+
+      return { prev, updated: { ...updated.rows[0], ...(updatedProfile ?? {}) } };
     });
 
     if ("error" in result) return fail(result.error ?? "Member update failed", result.status);
+
+    if (parsed.displayName) {
+      const admin = createSupabaseAdminClient();
+      if (admin) {
+        await admin.auth.admin
+          .updateUserById(parsed.userId, {
+            user_metadata: { display_name: parsed.displayName },
+          })
+          .catch(() => {});
+      }
+    }
 
     await recordAuditEvent({
       organisationId: session.organisationId,

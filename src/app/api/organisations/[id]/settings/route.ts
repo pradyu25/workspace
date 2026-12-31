@@ -5,6 +5,7 @@ import { query } from "@/lib/db";
 import { recordAuditEvent } from "@/lib/repositories/audit";
 
 const patchSettingsSchema = z.object({
+  name: z.string().trim().min(2, "Organisation name must be at least 2 characters").max(120).optional(),
   storageQuotaBytes: z.number().int().min(10 * 1024 * 1024).max(10 * 1024 * 1024 * 1024 * 1024).optional(),
   retentionDays: z.number().int().min(30).max(3650).optional(),
   memberQuota: z.number().int().min(1).max(100000).optional(),
@@ -36,16 +37,18 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
 
     const res = await query(
       `update organisations set
-         storage_quota_bytes = coalesce($2, storage_quota_bytes),
-         retention_days = coalesce($3, retention_days),
-         member_quota = coalesce($4, member_quota),
-         external_sharing_enabled = coalesce($5, external_sharing_enabled),
+         name = coalesce($2, name),
+         storage_quota_bytes = coalesce($3, storage_quota_bytes),
+         retention_days = coalesce($4, retention_days),
+         member_quota = coalesce($5, member_quota),
+         external_sharing_enabled = coalesce($6, external_sharing_enabled),
          updated_at = now()
        where id = $1
        returning id, name, storage_quota_bytes, storage_used_bytes, member_quota,
                  external_sharing_enabled, retention_days`,
       [
         session.organisationId,
+        parsed.name ?? null,
         parsed.storageQuotaBytes ?? null,
         parsed.retentionDays ?? null,
         parsed.memberQuota ?? null,

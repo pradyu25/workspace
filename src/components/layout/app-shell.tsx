@@ -169,14 +169,19 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/auth/me")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (active && json?.data) setMe(json.data);
-      })
-      .catch(() => {});
+    const loadMe = () => {
+      fetch("/api/auth/me")
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          if (active && json?.data) setMe(json.data);
+        })
+        .catch(() => {});
+    };
+    loadMe();
+    window.addEventListener("peerup-me-updated", loadMe);
     return () => {
       active = false;
+      window.removeEventListener("peerup-me-updated", loadMe);
     };
   }, []);
 
